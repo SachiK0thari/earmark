@@ -1,0 +1,20 @@
+# secrets
+.env*
+!.env.example
+
+# reference material, not part of the build
+starter-kit/
+*.html
+*_files/
+.DS_Store
+miscellaneous/
+
+# build output
+node_modules/
+out/
+cache/
+broadcast/*/31337/
+broadcast/*/440050/
+.next/
+dist/
+coverage/
