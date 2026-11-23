@@ -46,8 +46,9 @@ export interface LegacyCall {
   onHash?: (hash: Hash) => void | Promise<void>;
 }
 
-// viem's nonceManager never reuses a nonce whose transaction was refused by the node, which leaves a gap
-// that blocks the account. Here broadcasts are serialised per account instead, and the next nonce is the
+// Signing and broadcasting are separate steps here so that the hash is known first, which is why viem's
+// sendTransaction and its nonceManager are not used. Broadcasts are serialised per account: otherwise a send
+// the node refuses would strand a concurrent one that already took the next nonce. The next nonce is the
 // node's pending count, or one past our last accepted broadcast while the node is still catching up.
 const queues = new Map<string, Promise<unknown>>();
 const lastAccepted = new Map<string, { nonce: number; at: number }>();

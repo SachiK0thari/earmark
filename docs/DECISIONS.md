@@ -217,7 +217,7 @@ Recorded in `docs/deployments.json`; forge's broadcast record is committed under
 **Choices and changes from the plan:**
 1. **`extra.paymentFlow: "upfront"`.** x402 v2 section 6.1 requires it when settlement happens before the resource is served. Clients reject any other flow.
 2. **Types, schemas and header encoders from `@x402/core`, our own request flow.** The spike planned custom `SchemeNetworkServer`/`Facilitator`/`Client` classes. Quotes are issued per request, refusals must reach the chain, and a queued payment resumes later, so the stock resource server's flow was not used. `@x402/evm` is not installed. Stock x402 clients therefore cannot pay an `earmark` quote; `earmarkFetch` can.
-3. **No viem `nonceManager`.** In viem 2.57.12 a nonce whose transaction the node refused is not handed out again, which would block the account. `sendLegacy` serialises broadcasts per account and uses the node's pending count.
+3. **No viem `nonceManager`** (plan 9.4 named it). `sendLegacy` signs and broadcasts as separate steps so the hash is known first, and serialises broadcasts per account. viem resets its manager after a failed send, but a concurrent send may already hold the next nonce and would be stranded behind the gap. A fork test covers this.
 4. **The hash is computed before broadcast**, so an unacknowledged send is looked up, never repeated. An unconfirmed settlement is answered as `settlement_pending`.
 5. **Redelivery is bounded:** one signed payment is served at most 5 times within 10 minutes of first delivery. Without a bound, one payment would buy a live resource forever.
 6. **Refusals have their own daily cap** (100 of 500 transactions), since they cost the merchant gas and earn nothing.
