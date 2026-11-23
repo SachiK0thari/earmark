@@ -89,13 +89,32 @@ All named exports still exist at `e87bcff`: `aevumTestnet`, `aevumFork`, `AEVUM_
 
 Deployer = owner, because the faucet pays once per person; at 1 gwei, 1 tQDAY covers thousands of transactions.
 
-## x402 spike and competitor read
+## x402 spike (23 Nov, `@x402/core` 2.32.0 and `@x402/evm` 2.32.0, published 20 Nov; spec repo `x402-foundation/x402` @ `b711fa9`)
 
-_Pending._
+Both versions meet the plan's floor (core ≥ 2.27.0, clients ≥ 2.23.0). `@x402/evm` depends on `viem ^2.48.11` (the kit pins 2.57.12, so that is compatible) and `zod ^4`.
 
-## Settlement method
+- **Custom network: no allowlist in v2.** `Network` is any `"${string}:${string}"`; the stock EVM schemes register as `eip155:*`. The only gate is that the facilitator must list `eip155:44005` in `getSupported()`, or the resource server throws "Facilitator does not support…".
+- **Custom asset: there is no registry API.** Price with an explicit `AssetAmount { asset, amount: "<atomic>", extra: { name: "tUSD8", version: "2" } }`, or use `registerMoneyParser`. **Gotcha:** the client's default `SpendControls` refuse non-default assets, so a client must pass `allowedAssets: [{ network: "eip155:44005", asset: tUSD8, maxAmountPerPayment }]`.
+- **In-process verify and settle: yes.** `x402Facilitator` (`register`/`verify`/`settle`/`getSupported`) runs locally, and `x402ResourceServer` accepts any `FacilitatorClient`. A 3-line adapter is needed because `getSupported()` is sync and the interface expects a Promise. `x402HTTPResourceServer.processHTTPRequest`/`processSettlement` drive the HTTP flow. `PendingSettlementStore` and the spec's `settlement_pending` cover our timeout case. The `payment-identifier` extension is a ready-made idempotency key.
+- **ERC-7710: not implemented.** `AssetTransferMethod = "eip3009" | "permit2"`; there is no `7710`/`redeemDelegations` code in either package. It exists only in `scheme_exact_evm.md` §3.
+- **Wire format (v2):** headers `PAYMENT-REQUIRED`, `PAYMENT-SIGNATURE` and `PAYMENT-RESPONSE`, each base64 JSON (`PaymentRequired`, `PaymentPayload`, `SettleResponse`). Encoders live in `@x402/core/http`.
+- **Extension points:** custom `SchemeNetworkServer`, `SchemeNetworkFacilitator` and `SchemeNetworkClient` registered per network. Hooks: `onBeforeVerify`, `onAfterSettle` and `enrichSettlementResponse`.
+- **Risk (verified in `@x402/evm` source):** the stock `exact` client does `extra?.assetTransferMethod ?? "eip3009"` and special-cases only `"permit2"`. A stock client shown `exact` + `earmark-intent` would sign a plain `transferWithAuthorization` from its own wallet, outside any envelope. Only the default spend controls stand in the way.
 
-_Pending the spike._
+## Competitor: `aryandehdashti/x402-aevum` (read only, nothing run; single commit `4721add`, 20 Nov)
+
+- x402 **v1-style**: `x402Version: 1`, `X-PAYMENT`/`X-PAYMENT-RESPONSE`, custom `eip3009-gate` scheme with non-standard fields. CAIP-2 `eip155:44005`. Self-facilitating, does not use the x402 SDK. A demo app, not a package. MIT is declared, but there is no LICENSE file. 6 forge tests and e2e scripts. Not yet deployed.
+- Has: an order bound to the EIP-3009 nonce, an on-chain `Receipt` with `resourceHash`, and a running `spentOf(payer)` total (not a limit).
+- Lacks: budgets or caps, refusal receipts, idempotent retry (a retry after a timeout reverts `AlreadySettled` and the resource is never served), simulation before send, and rate limits.
+- **Do not claim as unique:** self-facilitated x402 on Aevum, `eip155:44005` naming, on-chain payment receipts, order-bound EIP-3009 nonces, a per-payer spend ledger, or signed offers and receipts in general (x402 has an `offer-and-receipt` extension).
+- **What Earmark can claim:** x402 **v2** on `@x402/core` types, a reusable packaged server and client module, idempotent settlement, per-task on-chain envelopes (caps, expiry, payee scope, refund at close), on-chain refusal receipts, agent-signed quote binding, and facilitator safety rails.
+
+## Settlement method: decided 23 Nov
+
+- **x402 v2 wire format, our own scheme named `earmark`** (not `exact`), with the agent signing an EIP-712 intent that our in-process facilitator settles through `Earmark.settle()`. Implemented as custom `SchemeNetworkServer`/`Facilitator`/`Client` on `@x402/core` 2.32.0.
+- **Why a distinct scheme name rather than `exact` + `earmark-intent`** (a change from the plan's default): stock `exact` clients fall back to EIP-3009 for unknown transfer methods. Under `exact` they would pay from the agent's own wallet and bypass the envelope. A separate scheme name makes stock clients skip the offer instead. The README describes it as "a custom x402 v2 scheme", never as stock `exact`.
+- **ERC-7710 upgrade: not doing it.** The released SDK has no erc7710 client, `permissionContext` is specific to each delegation manager so no stock client would produce ours, and it would need ERC-7579 calldata decoding plus tests in the contract.
+- Pin `@x402/core` and `@x402/evm` to **2.32.0** exactly.
 
 ## Open items for the user
 
