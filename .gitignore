@@ -21,3 +21,9 @@ coverage/
 
 # reference documents
 *.pdf
+
+# planning notes, kept local
+implementation.md
+guidelines.md
+reports/
+research_notes/
