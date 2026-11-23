@@ -206,7 +206,26 @@ Results after the fixes: 67 unit/fuzz/invariant tests and 9 fork tests pass; cov
 
 Recorded in `docs/deployments.json`; forge's broadcast record is committed under `contracts/broadcast/Deploy.s.sol/44005/` (its sensitive-values cache stays ignored). `record-deployment.py` now reads the block timestamp via `cast`, because python.org's macOS Python has no TLS roots.
 
-**Still open for Phase 2:** `pnpm evidence` (replays deposit, open, paid, refused, queued→approved, close on chain and writes the hashes). It is built with the Phase 3 SDK, which it shares code with.
+**Evidence:** `pnpm evidence` is built (next section). Phase 2 closes when it has run on Aevum with the owner's keystore password; it has only been rehearsed on local forks.
+
+## Phase 3: SDK, x402 and the evidence script (23 Nov)
+
+`@earmark/sdk` (`packages/sdk`) with `chain`, `tusd8`, `earmark`, `signer`, `x402-server` and `x402-client`, plus `scripts/evidence.ts`. Pins: pnpm 10.8.1, TypeScript 5.9.3, tsx 4.23.15, viem 2.57.12 and `@types/node` 22.20.5 as in the kit; `@x402/core` 2.32.0; Vitest 5.1.1.
+
+**Results:** 69 SDK unit tests, 34 SDK fork tests, 69 Solidity unit/fuzz/invariant tests (two new: hash vectors shared with the SDK) and 9 Solidity fork tests pass. The current build's creation code equals the deployed transaction's input. Four mutations (in-flight sharing, lost-broadcast lookup, pending tracking and quote binding removed) each fail a test. A fresh clone runs `pnpm evidence --fork`. The testnet path was rehearsed on a fork reporting chain 44005 with throwaway keys, including a re-run and recovery from a run killed half way.
+
+**Choices and changes from the plan:**
+1. **`extra.paymentFlow: "upfront"`.** x402 v2 section 6.1 requires it when settlement happens before the resource is served. Clients reject any other flow.
+2. **Types, schemas and header encoders from `@x402/core`, our own request flow.** The spike planned custom `SchemeNetworkServer`/`Facilitator`/`Client` classes. Quotes are issued per request, refusals must reach the chain, and a queued payment resumes later, so the stock resource server's flow was not used. `@x402/evm` is not installed. Stock x402 clients therefore cannot pay an `earmark` quote; `earmarkFetch` can.
+3. **No viem `nonceManager`.** In viem 2.57.12 a nonce whose transaction the node refused is not handed out again, which would block the account. `sendLegacy` serialises broadcasts per account and uses the node's pending count.
+4. **The hash is computed before broadcast**, so an unacknowledged send is looked up, never repeated. An unconfirmed settlement is answered as `settlement_pending`.
+5. **Redelivery is bounded:** one signed payment is served at most 5 times within 10 minutes of first delivery. Without a bound, one payment would buy a live resource forever.
+6. **Refusals have their own daily cap** (100 of 500 transactions), since they cost the merchant gas and earn nothing.
+7. **Outcomes are read from the chain.** `earmarkFetch` with a `client` reports a claimed payment the chain does not show as `Unknown`.
+8. **`settle` gas limit is fixed at 700,000.** Measured on first payments: paid 236,745, refused 186,631, queued 347,163.
+9. **Evidence uses the gasless deposit**, and tops the facilitator up from the owner (0.05 tQDAY) when it holds less than 0.01. The Earmark address on the local fork is the Aevum one, so no fork deploy is needed.
+
+**Known limits:** quotes live in the merchant's memory by default, so a restart loses queued and in-flight quotes (the payment stays visible on chain; pass a persistent `QuoteStore`). Rate limits are per process.
 
 ## Open items for the user
 
@@ -217,4 +236,5 @@ Recorded in `docs/deployments.json`; forge's broadcast record is committed under
 - [x] Run `bash scripts/import-keys.sh` in a terminal (done 23 Nov; five keystores verified).
 - [x] Confirm the name and the rubric (23 Nov).
 - [x] Choose the track (23 Nov).
+- [ ] Run `pnpm evidence` in a terminal (sends 0.05 tQDAY to the facilitator; spends 0.022 tUSD8), then commit `docs/deployments.json` and `README.md`.
 - [ ] `ANTHROPIC_API_KEY` by 2 Dec.
