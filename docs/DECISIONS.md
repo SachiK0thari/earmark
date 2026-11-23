@@ -142,6 +142,14 @@ Changes and corrections:
 - **Hosted services** (facilitator, relayer): the host's secret store supplies the keystore JSON and password. Stated as a limit in the README: a hot service key is still a hot key; the controls that bound it are a facilitator that can only call `settle()` with agent-signed intents, and a relayer with a daily transaction cap.
 - Threat table gains a row: "key file stolen from disk → encrypted at rest; agent key holds no funds; envelope caps bound any misuse".
 
+## Name and track: decided 23 Nov (user confirmed)
+
+- **Name: Earmark.** No payments or crypto project uses it (checked 23 Nov). Existing uses: an Elixir Markdown parser (`pragdave/earmark`), a Laravel package, a text-to-speech tool, a dormant GitHub org `earmark`. The unscoped npm name `earmark` is taken by an unrelated AI-agent UI tool. The SDK publishes as `@earmark/sdk` if the scope is free, else `earmark-sdk` (free on 23 Nov). The repo goes under the user's account as `earmark`. Not yet checked: the QDay Discord, for another entrant using the name.
+- **Track: Native AI Assistants**, plus Decentralized Payments as a second track if the form allows. Prizes are one overall pool, so the track is framing.
+- **Rubric:** the seven weighted criteria in Starter Guide V4 (see above) are the scoring basis; DoraHacks' eighth line, ecosystem contribution, is still covered.
+
+**Phase 0 done-when met on 23 Nov:** every item answered here, the throwaway contract deployed and verified, name and rubric confirmed. Carried forward: run `scripts/import-keys.sh`; `ANTHROPIC_API_KEY` by 2 Dec.
+
 ## Open items for the user
 
 - [x] Run `/faucet 0x067a8388c9db5F25B184350DC9B92832a947cA82` in QDay Discord `#faucet`.
@@ -149,6 +157,6 @@ Changes and corrections:
 - [x] Put *Starter Guide V4.pdf* in the project folder so it can be checked against the plan.
 - [x] Approve the encrypted-keystore change (approved 23 Nov).
 - [ ] Run `bash scripts/import-keys.sh` in a terminal (password prompt).
-- [ ] Confirm the name "Earmark" (fallback "Counterfoil") and the rubric.
-- [ ] Choose the track (default: Native AI Assistants).
+- [x] Confirm the name and the rubric (23 Nov).
+- [x] Choose the track (23 Nov).
 - [ ] `ANTHROPIC_API_KEY` by 2 Dec.
