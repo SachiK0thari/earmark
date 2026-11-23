@@ -67,7 +67,13 @@ The kit's regexes (`/invalid signature/i`, `/expired/i`, `/exceeds balance|insuf
 
 - `contracts/src/phase0/Smoke.sol` (throwaway, constructor takes the tUSD8 address to match the verify command) builds with the pinned settings. `tools/check-shanghai.mjs` (copied from the kit, attributed): "2 bytecode blobs checked: Shanghai-safe".
 - Rehearsed on a local anvil fork (chain 440050): `forge create --legacy`, `cast send --legacy ping()` → status 1, tx type 0, `pings() = 1`.
-- **Testnet deploy and explorer verification: pending** the owner wallet's tQDAY and the user's go-ahead (ground rule 10).
+- **Deployed to Aevum testnet 23 Nov 2026, 19:35:07 UTC** (user approved), from the owner wallet:
+  - Address: [`0xf39348Af17c1243519aa39E8b3cBD58cD639BA73`](https://explorer-test.qday.info/address/0xf39348Af17c1243519aa39E8b3cBD58cD639BA73)
+  - Deploy tx [`0x7ac8a3b0…b1f983fec8`](https://explorer-test.qday.info/tx/0x7ac8a3b0c8c9e04177412a8f5f8772453f6328c0b8a968e4a03d84b1f983fec8), block 3,943,053, 128,623 gas
+  - `ping()` tx [`0x9498f839…b6267573f`](https://explorer-test.qday.info/tx/0x9498f839b808c5eac400beed7d1ad77ef776421ed84c1822e1bb4f1b6267573f), block 3,943,065, legacy type 0, status 1; `pings() = 1`, `token() = tUSD8`
+  - **Verified on Blockscout** with the §4 command: "Pass - Verified". The explorer reports solc v0.8.24, EVM shanghai, 200 optimizer runs.
+  - Total cost ≈ 0.00017 tQDAY; owner wallet holds 0.99983 tQDAY.
+- Faucet (23 Nov, 11:27 local): 1 tQDAY ([tx](https://explorer-test.qday.info/tx/0x2583d2a3c97c0ed0859c53538f560992958289a6ee7bccaaa315b840b0edfc67)) + 5 tUSD8 ([tx](https://explorer-test.qday.info/tx/0x179030b300f5b364655093ec580e69c85880507d93ca77414a0ded5057f97c99)) to the owner, block 3,942,590.
 
 ## Explorer
 
@@ -118,8 +124,8 @@ Both versions meet the plan's floor (core ≥ 2.27.0, clients ≥ 2.23.0). `@x40
 
 ## Open items for the user
 
-- [ ] Run `/faucet 0x067a8388c9db5F25B184350DC9B92832a947cA82` in QDay Discord `#faucet`.
-- [ ] Approve the first testnet deploy (Smoke) once funded.
+- [x] Run `/faucet 0x067a8388c9db5F25B184350DC9B92832a947cA82` in QDay Discord `#faucet`.
+- [x] Approve the first testnet deploy (Smoke).
 - [ ] Put *Starter Guide V4.pdf* in the project folder so it can be checked against the plan.
 - [ ] Confirm the name "Earmark" (fallback "Counterfoil") and the rubric.
 - [ ] Choose the track (default: Native AI Assistants).
