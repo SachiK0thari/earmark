@@ -7,7 +7,6 @@ Only public data is recorded: addresses, hashes, block numbers, compiler setting
 import json
 import subprocess
 import sys
-import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -23,11 +22,11 @@ if int(receipt["status"], 16) != 1:
 block = int(receipt["blockNumber"], 16)
 rpc = {"44005": "https://rpc-test.qday.info"}.get(chain_id)
 timestamp = None
-if rpc:
-    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "eth_getBlockByNumber", "params": [hex(block), False]})
-    req = urllib.request.Request(rpc, body.encode(), {"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=20) as r:
-        timestamp = int(json.load(r)["result"]["timestamp"], 16)
+if rpc:  # via cast, which carries its own TLS roots (python.org builds on macOS may have none)
+    ts = subprocess.run(["cast", "block", str(block), "-f", "timestamp", "--rpc-url", rpc],
+                        capture_output=True, text=True, check=True).stdout.strip()
+    timestamp = int(ts)
+
 
 def checksum(addr):
     return subprocess.run(["cast", "to-check-sum-address", addr], capture_output=True, text=True, check=True).stdout.strip()

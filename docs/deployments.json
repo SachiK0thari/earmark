@@ -1,0 +1,21 @@
+{
+  "44005": {
+    "Earmark": {
+      "address": "0x2649c049603c218deD74fA88c868F6a5a3F784C8",
+      "deployTx": "0x5383a8f2aa01c3f7e5798aeec86eaf6e4560b8d40df0c995e8665ab37853cc48",
+      "deployBlock": 3945737,
+      "deployedAt": "2026-11-23T20:20:25+00:00",
+      "deployer": "0x067a8388c9db5F25B184350DC9B92832a947cA82",
+      "gasUsed": 3300331,
+      "constructorArgs": [
+        "0x456569838f1d43009A91ebA4263147Afd7233483"
+      ],
+      "gitCommit": "82ac193b6e72d5e0ecd9fa71789171b26f2abde1",
+      "compiler": {
+        "solc": "0.8.24",
+        "evmVersion": "shanghai",
+        "optimizerRuns": 200
+      }
+    }
+  }
+}

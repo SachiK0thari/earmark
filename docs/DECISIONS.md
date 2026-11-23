@@ -175,13 +175,46 @@ Changes and corrections:
 
 **Lint triage (forge lint, 28 warnings, none actioned):** `block-timestamp` is the intended expiry logic. `unsafe-typecast`: every cast is bounds-checked first. `reentrancy-*` fall on `nonReentrant` functions calling the immutable token only. `missing-events-access-control` is wrong here, since events exist (`PaymentQueued`/`Approved`/`Rejected`). `require-revert-in-loop` is the intended zero-payee scope check. The single `missing-zero-check` is on the Phase 0 `Smoke` contract.
 
+## Code review before deploy (23 Nov, `/code-review high` on `Earmark.sol`)
+
+Eight findings, seven fixed in `a202b9a`, one documented:
+
+| Finding | Action |
+| --- | --- |
+| Gas guard ineffective through tUSD8's proxy: the proxy returns its 1/64 on inner OOG, so "gas left < 1/63" never fired and a relayer could still burn an intent as TransferFailed | **Fixed:** transfers get a fixed `TRANSFER_GAS = 100_000` (a real tUSD8 transfer uses ≈24k), and `InsufficientGas` reverts unless the full stipend can be forwarded. Regression: gas sweeps from 40k to 400k on a delegating-proxy mock **and on real tUSD8 (fork)** never yield TransferFailed |
+| Relaying a time-gated intent early consumed it as IntentNotYetValid | **Fixed:** `settle` reverts `IntentNotYetValid()` without consuming. `Reason.IntentNotYetValid` removed from the enum |
+| `getReceipts(id, offset, hugeLimit)` overflowed | **Fixed** |
+| Malformed or high-s signatures surfaced OpenZeppelin errors | **Fixed:** `tryRecover` → `BadSignature` |
+| `EnvelopeOpened` emitted the raw, unsaturated threshold | **Fixed:** emits the stored value |
+| `topUp` / `setScope` allowed on expired envelopes | **Fixed:** revert `EnvelopeExpired()` |
+| `remaining()` non-zero after expiry | **Fixed:** 0 once expired |
+| Queued intents stay `Queued` after close | **Documented:** clearing them needs an unbounded loop. They can never be paid (`approve` records EnvelopeNotOpen); UIs show them as void |
+
+Results after the fixes: 67 unit/fuzz/invariant tests and 9 fork tests pass; coverage 100% (200/200 lines, 51/51 branches); Shanghai-safe; runtime 14,840 B.
+
+## Phase 2: Earmark deployed and verified (23 Nov 2026)
+
+| Item | Value |
+| --- | --- |
+| Address | [`0x2649c049603c218deD74fA88c868F6a5a3F784C8`](https://explorer-test.qday.info/address/0x2649c049603c218deD74fA88c868F6a5a3F784C8) |
+| Deploy tx | [`0x5383a8f2…37853cc48`](https://explorer-test.qday.info/tx/0x5383a8f2aa01c3f7e5798aeec86eaf6e4560b8d40df0c995e8665ab37853cc48) |
+| Block / time | 3,945,737 / 2026-11-23 20:20:25 UTC |
+| Deployer | owner keystore `earmark-owner` (`0x067a…cA82`), legacy tx at 1 gwei, 3,300,331 gas |
+| Deployed commit | `82ac193` (contract source identical to `a202b9a`) |
+| Verification | Blockscout "Pass - Verified"; explorer shows name Earmark, solc 0.8.24, EVM shanghai, 74 ABI entries (read/write tabs) |
+| On-chain checks | `token()` = tUSD8; `TRANSFER_GAS()` = 100000; `DOMAIN_SEPARATOR()` = `0x20b066fb…f2552a`, equal to the separator computed off-chain for ("Earmark", "1", 44005, address) |
+
+Recorded in `docs/deployments.json`; forge's broadcast record is committed under `contracts/broadcast/Deploy.s.sol/44005/` (its sensitive-values cache stays ignored). `record-deployment.py` now reads the block timestamp via `cast`, because python.org's macOS Python has no TLS roots.
+
+**Still open for Phase 2:** `pnpm evidence` (replays deposit, open, paid, refused, queued→approved, close on chain and writes the hashes). It is built with the Phase 3 SDK, which it shares code with.
+
 ## Open items for the user
 
 - [x] Run `/faucet 0x067a8388c9db5F25B184350DC9B92832a947cA82` in QDay Discord `#faucet`.
 - [x] Approve the first testnet deploy (Smoke).
 - [x] Put *Starter Guide V4.pdf* in the project folder so it can be checked against the plan.
 - [x] Approve the encrypted-keystore change (approved 23 Nov).
-- [ ] Run `bash scripts/import-keys.sh` in a terminal (password prompt).
+- [x] Run `bash scripts/import-keys.sh` in a terminal (done 23 Nov; five keystores verified).
 - [x] Confirm the name and the rubric (23 Nov).
 - [x] Choose the track (23 Nov).
 - [ ] `ANTHROPIC_API_KEY` by 2 Dec.
