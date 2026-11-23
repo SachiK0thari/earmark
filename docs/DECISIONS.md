@@ -134,12 +134,21 @@ Changes and corrections:
 4. **Names:** the guide calls the network **"QDay Aevum Testnet"**; use that as `chainName` in `wallet_addEthereumChain` (the plan used the wiki's "QDay Aevum"). The guide's Key Resources lists `explorer.qday.info`, but the testnet explorer is `explorer-test.qday.info` (§4.1); keep the latter.
 5. The guide lists the web faucet first; the Discord faucet worked for us. The web-faucet decision is unchanged.
 
+## Key storage: decided 23 Nov (user approved)
+
+- All five testnet keys move into **Foundry encrypted keystores** (`~/.foundry/keystores/earmark-<role>`, Web3 Secret Storage v3: scrypt + AES-128-CTR) via `scripts/import-keys.sh`. The script confirms each keystore decrypts to the right address before it blanks the `*_PRIVATE_KEY` lines in `.env`.
+- `forge script` / `cast send` use `--account earmark-<role>` (password prompt, or `--password-file` for unattended runs).
+- **SDK (Phase 3):** `loadSigner(role)` decrypts the keystore named by `<ROLE>_ACCOUNT` with `KEYSTORE_PASSWORD` or an interactive prompt. It falls back to `<ROLE>_PRIVATE_KEY` only on the local fork (chain 440050/31337), or when `ALLOW_PLAINTEXT_KEYS=1` (CI). It refuses well-known anvil keys off local chains. It never logs key material.
+- **Hosted services** (facilitator, relayer): the host's secret store supplies the keystore JSON and password. Stated as a limit in the README: a hot service key is still a hot key; the controls that bound it are a facilitator that can only call `settle()` with agent-signed intents, and a relayer with a daily transaction cap.
+- Threat table gains a row: "key file stolen from disk → encrypted at rest; agent key holds no funds; envelope caps bound any misuse".
+
 ## Open items for the user
 
 - [x] Run `/faucet 0x067a8388c9db5F25B184350DC9B92832a947cA82` in QDay Discord `#faucet`.
 - [x] Approve the first testnet deploy (Smoke).
 - [x] Put *Starter Guide V4.pdf* in the project folder so it can be checked against the plan.
-- [ ] Approve the encrypted-keystore change for agent and facilitator keys.
+- [x] Approve the encrypted-keystore change (approved 23 Nov).
+- [ ] Run `bash scripts/import-keys.sh` in a terminal (password prompt).
 - [ ] Confirm the name "Earmark" (fallback "Counterfoil") and the rubric.
 - [ ] Choose the track (default: Native AI Assistants).
 - [ ] `ANTHROPIC_API_KEY` by 2 Dec.
