@@ -122,11 +122,24 @@ Both versions meet the plan's floor (core ≥ 2.27.0, clients ≥ 2.23.0). `@x40
 - **ERC-7710 upgrade: not doing it.** The released SDK has no erc7710 client, `permissionContext` is specific to each delegation manager so no stock client would produce ours, and it would need ERC-7579 calldata decoding plus tests in the contract.
 - Pin `@x402/core` and `@x402/evm` to **2.32.0** exactly.
 
+## Starter Guide V4 checked against the plan (23 Nov)
+
+Matches the plan: the deadline, kickoff 16 Nov 06:00 UTC (build window start), tracks, chain ID, RPC, tUSD8 address and decimals, and the **judging weights** (Innovation 20; UX 15; Technical 15; Utility 15; Safety 15; Demo 10; Docs 10), identical to plan §1. Deliverables: public repo, evidence of Aevum integration, a live demo **or a packaged Docker image** (the plan's `docker-compose.yml` covers this), and docs covering problem, architecture, workflows and technologies. Pre-submit checklist includes "no private keys, .env files or API keys in the repo or commit history" and "repo opens in a logged-out browser".
+
+Changes and corrections:
+
+1. **Submission video is 2 to 3 minutes** (kickoff message). The plan's `DEMO_SCRIPT.md` runs 4 minutes; it must be cut to ≤ 3:00. **Separately, the top 5 get a 3 to 5-minute live video call**; winners are announced 15 Dec, 06:00 UTC. The 4-minute script fits that call.
+2. **Agent key storage.** The Safety criterion names "secure key storage", and the guide suggests encrypted key modules for AI signers. **Proposed:** the agent CLI and facilitator load keys from a Foundry encrypted keystore (`cast wallet import`, password prompt or env-scoped password) and fall back to `.env` only in local/CI mode. Small job; adds a row to the threat table.
+3. **WebSocket:** the guide lists `wss://rpc-test.qday.info`; re-probed 23 Nov, the handshake fails (non-101). Ground rule 4 (HTTPS polling only) stands.
+4. **Names:** the guide calls the network **"QDay Aevum Testnet"**; use that as `chainName` in `wallet_addEthereumChain` (the plan used the wiki's "QDay Aevum"). The guide's Key Resources lists `explorer.qday.info`, but the testnet explorer is `explorer-test.qday.info` (§4.1); keep the latter.
+5. The guide lists the web faucet first; the Discord faucet worked for us. The web-faucet decision is unchanged.
+
 ## Open items for the user
 
 - [x] Run `/faucet 0x067a8388c9db5F25B184350DC9B92832a947cA82` in QDay Discord `#faucet`.
 - [x] Approve the first testnet deploy (Smoke).
-- [ ] Put *Starter Guide V4.pdf* in the project folder so it can be checked against the plan.
+- [x] Put *Starter Guide V4.pdf* in the project folder so it can be checked against the plan.
+- [ ] Approve the encrypted-keystore change for agent and facilitator keys.
 - [ ] Confirm the name "Earmark" (fallback "Counterfoil") and the rubric.
 - [ ] Choose the track (default: Native AI Assistants).
 - [ ] `ANTHROPIC_API_KEY` by 2 Dec.

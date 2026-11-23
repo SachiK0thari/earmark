@@ -18,3 +18,6 @@ broadcast/*/440050/
 .next/
 dist/
 coverage/
+
+# reference documents
+*.pdf
