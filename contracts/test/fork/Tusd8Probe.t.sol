@@ -17,16 +17,35 @@ interface ITUSD8 {
     function paused() external view returns (bool);
     function isBlacklisted(address) external view returns (bool);
     function transferWithAuthorization(
-        address from, address to, uint256 value, uint256 validAfter, uint256 validBefore, bytes32 nonce,
-        uint8 v, bytes32 r, bytes32 s
+        address from,
+        address to,
+        uint256 value,
+        uint256 validAfter,
+        uint256 validBefore,
+        bytes32 nonce,
+        uint8 v,
+        bytes32 r,
+        bytes32 s
     ) external;
     function receiveWithAuthorization(
-        address from, address to, uint256 value, uint256 validAfter, uint256 validBefore, bytes32 nonce,
-        uint8 v, bytes32 r, bytes32 s
+        address from,
+        address to,
+        uint256 value,
+        uint256 validAfter,
+        uint256 validBefore,
+        bytes32 nonce,
+        uint8 v,
+        bytes32 r,
+        bytes32 s
     ) external;
     // FiatToken v2.2 overload that accepts ERC-1271 contract signatures.
     function transferWithAuthorization(
-        address from, address to, uint256 value, uint256 validAfter, uint256 validBefore, bytes32 nonce,
+        address from,
+        address to,
+        uint256 value,
+        uint256 validAfter,
+        uint256 validBefore,
+        bytes32 nonce,
         bytes calldata signature
     ) external;
 }
@@ -34,7 +53,14 @@ interface ITUSD8 {
 /// Minimal stand-in for a contract that pulls funds with receiveWithAuthorization.
 contract Receiver {
     function pull(
-        ITUSD8 t, address from, uint256 value, uint256 validBefore, bytes32 nonce, uint8 v, bytes32 r, bytes32 s
+        ITUSD8 t,
+        address from,
+        uint256 value,
+        uint256 validBefore,
+        bytes32 nonce,
+        uint8 v,
+        bytes32 r,
+        bytes32 s
     ) external {
         t.receiveWithAuthorization(from, address(this), value, 0, validBefore, nonce, v, r, s);
     }
@@ -67,11 +93,14 @@ contract Tusd8ProbeTest is Test {
         deal(address(T), payer, 10e6);
     }
 
-    function _sign(bytes32 typehash, address to, uint256 value, uint256 validBefore, bytes32 nonce, uint256 key)
-        internal
-        view
-        returns (uint8 v, bytes32 r, bytes32 s)
-    {
+    function _sign(
+        bytes32 typehash,
+        address to,
+        uint256 value,
+        uint256 validBefore,
+        bytes32 nonce,
+        uint256 key
+    ) internal view returns (uint8 v, bytes32 r, bytes32 s) {
         bytes32 sh = keccak256(abi.encode(typehash, payer, to, value, uint256(0), validBefore, nonce));
         return vm.sign(key, keccak256(abi.encodePacked("\x19\x01", T.DOMAIN_SEPARATOR(), sh)));
     }
@@ -98,7 +127,9 @@ contract Tusd8ProbeTest is Test {
     function test_domain() public view {
         bytes32 expected = keccak256(
             abi.encode(
-                keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"),
+                keccak256(
+                    "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"
+                ),
                 keccak256("tUSD8"),
                 keccak256("2"),
                 uint256(44005),
@@ -171,10 +202,14 @@ contract Tusd8ProbeTest is Test {
     function test_erc1271Probe() public {
         Yes1271 w = new Yes1271();
         deal(address(T), address(w), 2e6);
-        try T.transferWithAuthorization(address(w), payee, 1e6, 0, block.timestamp + 1 hours, keccak256("1271"), hex"00") {
+        try T.transferWithAuthorization(
+            address(w), payee, 1e6, 0, block.timestamp + 1 hours, keccak256("1271"), hex"00"
+        ) {
             console2.log("ERC-1271:", "accepted (bytes overload exists and calls isValidSignature)");
         } catch (bytes memory err) {
-            console2.log("ERC-1271: rejected:", err.length == 0 ? "<empty revert: overload absent?>" : _reason(err));
+            console2.log(
+                "ERC-1271: rejected:", err.length == 0 ? "<empty revert: overload absent?>" : _reason(err)
+            );
         }
     }
 }

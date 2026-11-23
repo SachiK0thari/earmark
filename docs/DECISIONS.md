@@ -150,6 +150,31 @@ Changes and corrections:
 
 **Phase 0 done-when met on 23 Nov:** every item answered here, the throwaway contract deployed and verified, name and rubric confirmed. Carried forward: run `scripts/import-keys.sh`; `ANTHROPIC_API_KEY` by 2 Dec.
 
+## Phase 1: Earmark contract (23 Nov)
+
+`contracts/src/Earmark.sol` + `interfaces/IEarmark.sol`, `IERC3009.sol`. Implements plan §7.1 to §7.4: singleton, no admin, funded envelopes, agent-signed EIP-712 intents (domain "Earmark", "1"), refusal receipts, approval queue, close-out, freeze.
+
+**Done-when, all met:**
+- 64 unit, fuzz and invariant tests pass, plus 8 fork tests against real tUSD8 (Phase 0 probes, a full gasless-deposit → open → pay → refuse → close → withdraw cycle, and a simulated blacklisted payee).
+- Coverage on `Earmark.sol`: **100%** lines (194/194), statements, branches (52/52) and functions.
+- `forge fmt --check` is clean; `check-shanghai.mjs`: 4 blobs Shanghai-safe.
+- Runtime size 14,827 B (9,749 B under the limit).
+- Invariants (solvency, `spent <= budget`, paid == spent, off-scope payee never paid) hold over 128 runs × 200 calls with `fail_on_revert = true`: 25,600 calls, 0 reverts, all nine handler actions exercised.
+
+**Gas (median):** `settle` 151k, `openEnvelope` 223k, `deposit` 58k, `depositWithAuthorization` 42k to 117k, `approve` 119k, `closeEnvelope` 39k. At 1 gwei a paid settle costs ≈ 0.00015 tQDAY.
+
+**Choices beyond the plan's spec:**
+1. **Gas-starvation guard.** If the token transfer fails while less than 1/63 of the pre-call gas remains, `settle`/`approve` revert `InsufficientGas` instead of recording `TransferFailed`. Otherwise a relayer could under-fund gas to burn a valid intent. Tested with a gas-hogging token. Threat table row: "malicious relayer starves gas".
+2. **One receipt per intent.** A queued intent's receipt is updated in place on approve or reject (status, reason, timestamp, block) rather than pushing a second one. The `PaymentQueued` → `PaymentApproved`/`Rejected` events keep the history, and `blockNumber` points at the deciding block.
+3. **Validity window** is `[validAfter, validBefore)`. Envelope expiry: payments refused and anyone may close from `expiresAt` onward, so pay-and-refund never overlap (regression-tested).
+4. **Budget ceiling `type(uint96).max`** so receipt amounts pack into 4 slots. A refused intent with a larger amount stores `amount = type(uint96).max` (saturated); the event carries the exact amount.
+5. **Deposits credit the measured balance change**, not the requested amount. This makes no difference for tUSD8 and is safe if the token ever charges fees.
+6. `approvalThreshold` above `uint128` saturates. Approving while frozen records `OwnerFrozen` (the owner unfreezes first if they meant it).
+7. Transfer via a low-level call that copies at most 32 bytes of return data (no return-bomb) and treats revert, `false` or malformed return as `TransferFailed`.
+8. Extra views for the SDK and UI: `queuedIntent(digest)`, `scopeKey(payee, resourceId)`, `envelopeCount`, `PAYMENT_INTENT_TYPEHASH`, `MAX_DURATION`, `MAX_SCOPES`.
+
+**Lint triage (forge lint, 28 warnings, none actioned):** `block-timestamp` is the intended expiry logic. `unsafe-typecast`: every cast is bounds-checked first. `reentrancy-*` fall on `nonReentrant` functions calling the immutable token only. `missing-events-access-control` is wrong here, since events exist (`PaymentQueued`/`Approved`/`Rejected`). `require-revert-in-loop` is the intended zero-payee scope check. The single `missing-zero-check` is on the Phase 0 `Smoke` contract.
+
 ## Open items for the user
 
 - [x] Run `/faucet 0x067a8388c9db5F25B184350DC9B92832a947cA82` in QDay Discord `#faucet`.

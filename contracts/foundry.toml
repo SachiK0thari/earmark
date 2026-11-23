@@ -22,3 +22,9 @@ fork = "http://127.0.0.1:8555"
 
 [fmt]
 line_length = 110
+
+[profile.default.invariant]
+runs = 128
+depth = 200
+fail_on_revert = true # the handler only makes valid calls, so any revert is a bug
+show_metrics = true
