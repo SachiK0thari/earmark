@@ -9,7 +9,7 @@ FORK_PORT ?= 8555
 ANVIL_KEY0 := 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
 LEGACY := --legacy --with-gas-price 1gwei
 
-.PHONY: build test test-fork coverage shanghai fork deploy-fork deploy-aevum verify-aevum
+.PHONY: build test test-fork test-sdk abi coverage shanghai fork deploy-fork deploy-aevum verify-aevum
 
 build:
 	cd contracts && forge build --sizes
@@ -21,6 +21,15 @@ test:
 ## Fork tests against the real tUSD8 (reads the public RPC, spends nothing).
 test-fork:
 	cd contracts && forge test --match-path 'test/fork/*' --fork-url $(AEVUM_RPC_URL)
+
+## SDK: types, unit tests, then the x402 and contract tests on a throwaway fork.
+test-sdk: build
+	node tools/gen-abi.mjs --check
+	pnpm typecheck && pnpm test && pnpm --filter @earmark/sdk test:fork
+
+## Regenerate the SDK's ABI from the compiled contract.
+abi: build
+	node tools/gen-abi.mjs
 
 coverage:
 	cd contracts && forge coverage --no-match-path 'test/fork/*' --report summary

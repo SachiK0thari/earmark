@@ -1,0 +1,40 @@
+{
+  "chainId": 44005,
+  "earmark": "0x2649c049603c218deD74fA88c868F6a5a3F784C8",
+  "agent": "0xC503534B968b0e7363d6d8BE66c3238F95132C07",
+  "url": "https://api.example.com/api/weather?city=Hong%20Kong",
+  "resource": "https://api.example.com/api/weather",
+  "accepted": {
+    "scheme": "earmark",
+    "network": "eip155:44005",
+    "asset": "0x456569838f1d43009A91ebA4263147Afd7233483",
+    "amount": "2000",
+    "payTo": "0x59fe46674e4CEaA882f3c9Ab49b62dC5F96614aF",
+    "maxTimeoutSeconds": 300,
+    "extra": {
+      "assetTransferMethod": "earmark-intent",
+      "paymentFlow": "upfront",
+      "earmark": "0x2649c049603c218deD74fA88c868F6a5a3F784C8",
+      "resourceId": "0x0f0ce59bdbd06e8c9aa193cb25e8dba2dd889ecef61d01eddaf3f81a6e79e632",
+      "quoteId": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "quoteExpiry": 1800000300,
+      "name": "tUSD8",
+      "version": "2"
+    }
+  },
+  "canonicalQuote": "{\"accepted\":{\"amount\":\"2000\",\"asset\":\"0x456569838f1d43009A91ebA4263147Afd7233483\",\"extra\":{\"assetTransferMethod\":\"earmark-intent\",\"earmark\":\"0x2649c049603c218deD74fA88c868F6a5a3F784C8\",\"name\":\"tUSD8\",\"paymentFlow\":\"upfront\",\"quoteExpiry\":1800000300,\"quoteId\":\"0x1111111111111111111111111111111111111111111111111111111111111111\",\"resourceId\":\"0x0f0ce59bdbd06e8c9aa193cb25e8dba2dd889ecef61d01eddaf3f81a6e79e632\",\"version\":\"2\"},\"maxTimeoutSeconds\":300,\"network\":\"eip155:44005\",\"payTo\":\"0x59fe46674e4CEaA882f3c9Ab49b62dC5F96614aF\",\"scheme\":\"earmark\"},\"url\":\"https://api.example.com/api/weather?city=Hong%20Kong\"}",
+  "task": "Compare the weather in Hong Kong with the USD/HKD rate",
+  "taskHash": "0xd071c773bd4fb8a6413be359ffd72004aa1a813c8416d2621279044ad5ee8d0c",
+  "intent": {
+    "envelopeId": 7,
+    "payee": "0x59fe46674e4CEaA882f3c9Ab49b62dC5F96614aF",
+    "amount": 2000,
+    "resourceId": "0x0f0ce59bdbd06e8c9aa193cb25e8dba2dd889ecef61d01eddaf3f81a6e79e632",
+    "quoteHash": "0x1e821bf6e70e1360d92764da5ae5110584c77b7038884ae8f3f6dd29c6402650",
+    "nonce": "0x2222222222222222222222222222222222222222222222222222222222222222",
+    "validAfter": 0,
+    "validBefore": 1800000300
+  },
+  "digest": "0x11f5d703d96c025ee563b5052041e2ad5266fcc17c08e5c8d1cf50c8d117e100",
+  "signature": "0xc466c14b4a324d4770940d39ebc0f0c2fe4b6b00b3f5e598a82ab8de75b2c9f35aed3387828d878a0e9b97070203d8c3a0e1a91720c0b3a70eb82d260ce90b211c"
+}
