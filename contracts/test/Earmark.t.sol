@@ -2,10 +2,10 @@
 pragma solidity 0.8.24;
 
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import {Earmark} from "../src/Earmark.sol";
 import {IEarmark} from "../src/interfaces/IEarmark.sol";
 import {RevertingToken} from "./mocks/RevertingToken.sol";
+import {DelegatingProxy} from "./mocks/DelegatingProxy.sol";
 import {Base} from "./Base.t.sol";
 
 contract ConstructorAndBalanceTest is Base {
@@ -159,8 +159,20 @@ contract EnvelopeTest is Base {
 
     function test_open_hugeThresholdSaturates() public {
         _fund(owner, BUDGET);
+        vm.expectEmit(address(earmark));
+        emit IEarmark.EnvelopeOpened(
+            1,
+            owner,
+            agent,
+            TASK,
+            BUDGET,
+            MAX_PER,
+            type(uint128).max,
+            uint64(block.timestamp + 1 days),
+            "ipfs://task"
+        );
         uint256 id = _open(BUDGET, MAX_PER, type(uint256).max);
-        assertEq(earmark.getEnvelope(id).approvalThreshold, type(uint128).max);
+        assertEq(earmark.getEnvelope(id).approvalThreshold, type(uint128).max, "event and storage agree");
     }
 
     function test_open_validation() public {
@@ -250,6 +262,22 @@ contract EnvelopeTest is Base {
         (IEarmark.IntentStatus st, IEarmark.Reason why) = _settle(_intent(id, 1e6));
         assertEq(uint8(st), uint8(IEarmark.IntentStatus.Refused));
         assertEq(uint8(why), uint8(IEarmark.Reason.NotInScope));
+    }
+
+    function test_expiredEnvelope_noTopUpOrScopeEdits() public {
+        uint256 id = _fundAndOpen();
+        _fund(owner, 1e6);
+        assertEq(earmark.remaining(id), BUDGET);
+        vm.warp(earmark.getEnvelope(id).expiresAt);
+        assertEq(earmark.remaining(id), 0, "nothing spendable after expiry");
+        vm.startPrank(owner);
+        vm.expectRevert(IEarmark.EnvelopeExpired.selector);
+        earmark.topUp(id, 1e6);
+        vm.expectRevert(IEarmark.EnvelopeExpired.selector);
+        earmark.setScope(id, IEarmark.Scope(payee, RES), true);
+        earmark.closeEnvelope(id); // still closable, refunding everything
+        vm.stopPrank();
+        assertEq(earmark.freeBalance(owner), BUDGET + 1e6);
     }
 
     function test_setScope_onlyOwner() public {
@@ -413,10 +441,21 @@ contract SettleTest is Base {
         _expectRefused(_intent(id, 1e6), IEarmark.Reason.EnvelopeExpired);
     }
 
-    function test_reason_intentNotYetValid() public {
+    /// Relaying a time-gated intent early reverts without consuming it, so it still pays later.
+    function test_notYetValid_revertsAndIsNotConsumed() public {
         IEarmark.PaymentIntent memory i = _intent(id, 1e6);
-        i.validAfter = uint64(block.timestamp + 1);
-        _expectRefused(i, IEarmark.Reason.IntentNotYetValid);
+        i.validAfter = uint64(block.timestamp + 1 hours);
+        i.validBefore = uint64(block.timestamp + 2 hours);
+        bytes memory sig = _sign(i, agentKey);
+        vm.prank(makeAddr("griefer"));
+        vm.expectRevert(IEarmark.IntentNotYetValid.selector);
+        earmark.settle(i, sig);
+        assertEq(uint8(earmark.intentStatus(earmark.hashIntent(i))), uint8(IEarmark.IntentStatus.None));
+        assertEq(earmark.receiptCount(id), 0);
+
+        vm.warp(i.validAfter);
+        (IEarmark.IntentStatus st,) = earmark.settle(i, sig);
+        assertEq(uint8(st), uint8(IEarmark.IntentStatus.Paid));
     }
 
     function test_reason_intentExpired() public {
@@ -470,13 +509,57 @@ contract SettleTest is Base {
         _expectRefused(_intent(id, 1e6), IEarmark.Reason.TransferFailed);
     }
 
-    function test_settle_gasStarvedTransferReverts() public {
-        token.setMode(RevertingToken.Mode.GasHog);
+    function test_settle_tooLittleGasRevertsUnconsumed() public {
         IEarmark.PaymentIntent memory i = _intent(id, 1e6);
         bytes memory sig = _sign(i, agentKey);
-        vm.expectRevert(IEarmark.InsufficientGas.selector);
-        earmark.settle{gas: 300_000}(i, sig);
-        assertEq(uint8(earmark.intentStatus(earmark.hashIntent(i))), uint8(IEarmark.IntentStatus.None));
+        bool sawGuard;
+        for (uint256 g = 150_000; g <= 400_000 && !sawGuard; g += 1_000) {
+            try earmark.settle{gas: g}(i, sig) {
+                break; // enough gas: it paid
+            } catch (bytes memory err) {
+                sawGuard = bytes4(err) == IEarmark.InsufficientGas.selector;
+            }
+            assertEq(uint8(earmark.intentStatus(earmark.hashIntent(i))), uint8(IEarmark.IntentStatus.None));
+        }
+        assertTrue(sawGuard, "InsufficientGas path reached before the first successful gas limit");
+    }
+
+    /// A token that genuinely cannot transfer within the stipend is a real TransferFailed, whatever gas
+    /// the relayer sends.
+    function test_reason_transferFailed_gasHogToken() public {
+        token.setMode(RevertingToken.Mode.GasHog);
+        _expectRefused(_intent(id, 1e6), IEarmark.Reason.TransferFailed);
+    }
+
+    /// Regression (review finding): through a delegating proxy like tUSD8's, no relayer gas limit can turn
+    /// a valid payment into TransferFailed. Every outcome is either a revert (intent kept) or Paid.
+    function test_proxiedToken_gasSweepNeverBurnsIntent() public {
+        RevertingToken impl = new RevertingToken();
+        RevertingToken proxied = RevertingToken(address(new DelegatingProxy(address(impl))));
+        Earmark em = new Earmark(IERC20(address(proxied)));
+        proxied.mint(owner, BUDGET);
+        vm.startPrank(owner);
+        proxied.approve(address(em), BUDGET);
+        em.deposit(BUDGET);
+        uint256 eid = em.openEnvelope(
+            agent, TASK, BUDGET, MAX_PER, 0, uint64(block.timestamp + 1 days), _scopes(payee, 0), ""
+        );
+        vm.stopPrank();
+
+        IEarmark.PaymentIntent memory i = _intent(eid, 1e6);
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(agentKey, em.hashIntent(i));
+        bytes memory sig = abi.encodePacked(r, s, v);
+        uint256 paidRuns;
+        for (uint256 g = 40_000; g <= 400_000; g += 2_000) {
+            uint256 snap = vm.snapshot();
+            try em.settle{gas: g}(i, sig) returns (IEarmark.IntentStatus st, IEarmark.Reason why) {
+                assertEq(uint8(st), uint8(IEarmark.IntentStatus.Paid), "never refused for gas");
+                assertEq(uint8(why), uint8(IEarmark.Reason.None));
+                ++paidRuns;
+            } catch {}
+            vm.revertTo(snap);
+        }
+        assertGt(paidRuns, 0);
     }
 
     function test_receipt_amountSaturates() public {
@@ -574,8 +657,14 @@ contract SettleTest is Base {
 
     function test_sig_malformed() public {
         IEarmark.PaymentIntent memory i = _intent(id, 1e6);
-        vm.expectRevert(abi.encodeWithSelector(ECDSA.ECDSAInvalidSignatureLength.selector, 3));
+        vm.expectRevert(IEarmark.BadSignature.selector);
         earmark.settle(i, hex"010203");
+        // high-s malleated signature
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(agentKey, earmark.hashIntent(i));
+        bytes32 highS =
+            bytes32(0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141 - uint256(s));
+        vm.expectRevert(IEarmark.BadSignature.selector);
+        earmark.settle(i, abi.encodePacked(r, highS, v == 27 ? uint8(28) : uint8(27)));
     }
 
     // ------------------------------------------------------------ regressions
@@ -767,6 +856,8 @@ contract ViewsTest is Base {
         assertEq(earmark.getReceipts(id, 3, 10).length, 2);
         assertEq(earmark.getReceipts(id, 5, 1).length, 0);
         assertEq(earmark.getReceipts(id, 99, 1).length, 0);
+        // "the rest" with a huge limit must not overflow (review finding)
+        assertEq(earmark.getReceipts(id, 1, type(uint256).max).length, 4);
     }
 
     function test_envelopeIdsOf() public {

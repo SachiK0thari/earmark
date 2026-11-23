@@ -22,6 +22,10 @@ contract Earmark is IEarmark, EIP712, ReentrancyGuard {
     uint256 public constant MAX_DURATION = 30 days;
     /// @notice Most scopes accepted by `openEnvelope`.
     uint256 public constant MAX_SCOPES = 32;
+    /// @notice Gas forwarded to every token transfer from an envelope. A real tUSD8 transfer through its
+    /// proxy uses about 24k, so this leaves 4x headroom while making the outcome independent of the
+    /// relayer's gas limit.
+    uint256 public constant TRANSFER_GAS = 100_000;
 
     bytes32 public constant PAYMENT_INTENT_TYPEHASH = keccak256(
         "PaymentIntent(uint256 envelopeId,address payee,uint256 amount,bytes32 resourceId,bytes32 quoteHash,bytes32 nonce,uint64 validAfter,uint64 validBefore)"
@@ -153,14 +157,23 @@ contract Earmark is IEarmark, EIP712, ReentrancyGuard {
         envelopesOf[msg.sender].push(id);
 
         emit EnvelopeOpened(
-            id, msg.sender, agent, taskHash, budget, maxPerPayment, approvalThreshold, expiresAt, taskURI
+            id,
+            msg.sender,
+            agent,
+            taskHash,
+            budget,
+            maxPerPayment,
+            envelopes[id].approvalThreshold,
+            expiresAt,
+            taskURI
         );
         for (uint256 i; i < scopes.length; ++i) {
             _setScope(id, scopes[i], true);
         }
     }
 
-    /// @notice Adds `amount` from the caller's free balance to an open envelope's budget. Never touches `spent`.
+    /// @notice Adds `amount` from the caller's free balance to an open, unexpired envelope's budget.
+    /// Never touches `spent`.
     /// @param id Envelope id.
     /// @param amount Amount in base units.
     function topUp(uint256 id, uint256 amount) external {
@@ -175,7 +188,7 @@ contract Earmark is IEarmark, EIP712, ReentrancyGuard {
         emit EnvelopeToppedUp(id, msg.sender, amount, newBudget);
     }
 
-    /// @notice Allows or disallows one (payee, resourceId) pair on an open envelope.
+    /// @notice Allows or disallows one (payee, resourceId) pair on an open, unexpired envelope.
     /// @param id Envelope id.
     /// @param scope The pair.
     /// @param allowed True to allow, false to remove.
@@ -186,7 +199,8 @@ contract Earmark is IEarmark, EIP712, ReentrancyGuard {
 
     /// @notice Closes an envelope and returns `budget - spent` to the owner's free balance.
     /// The owner or the agent may close at any time; anyone may close after expiry.
-    /// Queued intents on a closed envelope can no longer be paid.
+    /// Queued intents on a closed envelope stay `Queued` in storage but can never be paid: `approve`
+    /// records an EnvelopeNotOpen refusal and `reject` still works. UIs show them as void.
     /// @param id Envelope id.
     function closeEnvelope(uint256 id) external {
         Envelope storage e = envelopes[id];
@@ -215,9 +229,9 @@ contract Earmark is IEarmark, EIP712, ReentrancyGuard {
     // ---------------------------------------------------------------- payments
 
     /// @notice Settles an agent-signed payment intent. Anyone may relay it.
-    /// @dev Reverts only if the intent was already used, the signature is not the envelope's agent, or the
-    /// relayer supplied too little gas for the transfer. Every policy failure is recorded as a refusal
-    /// receipt instead, consuming the intent.
+    /// @dev Reverts only if the intent was already used, the signature is not the envelope's agent, the
+    /// intent is not yet valid, or the relayer supplied too little gas for the transfer. Every policy
+    /// failure is recorded as a refusal receipt instead, consuming the intent.
     /// @param intent The intent.
     /// @param signature The agent's EIP-712 signature over `intent`.
     /// @return status Paid, Refused or Queued.
@@ -230,7 +244,12 @@ contract Earmark is IEarmark, EIP712, ReentrancyGuard {
         bytes32 digest = hashIntent(intent);
         if (intentStatus[digest] != IntentStatus.None) revert IntentAlreadyUsed();
         Envelope storage e = envelopes[intent.envelopeId];
-        if (e.agent == address(0) || ECDSA.recover(digest, signature) != e.agent) revert BadSignature();
+        (address signer, ECDSA.RecoverError err,) = ECDSA.tryRecover(digest, signature);
+        if (err != ECDSA.RecoverError.NoError || e.agent == address(0) || signer != e.agent) {
+            revert BadSignature();
+        }
+        // Not consumed: anyone relaying a time-gated intent early must not be able to destroy it.
+        if (block.timestamp < intent.validAfter) revert IntentNotYetValid();
 
         reason = _check(e, intent, true);
         if (reason != Reason.None) {
@@ -315,10 +334,12 @@ contract Earmark is IEarmark, EIP712, ReentrancyGuard {
         return envelopes[id];
     }
 
-    /// @notice Budget still spendable: `budget - spent` while open, 0 otherwise.
+    /// @notice Budget still spendable: `budget - spent` while open and unexpired, 0 otherwise.
+    /// After expiry the unspent amount is refunded by `closeEnvelope`.
     function remaining(uint256 id) external view returns (uint256) {
         Envelope storage e = envelopes[id];
-        return e.status == EnvelopeStatus.Open ? uint256(e.budget) - e.spent : 0;
+        if (e.status != EnvelopeStatus.Open || block.timestamp >= e.expiresAt) return 0;
+        return uint256(e.budget) - e.spent;
     }
 
     /// @notice Number of receipts stored for an envelope.
@@ -337,7 +358,7 @@ contract Earmark is IEarmark, EIP712, ReentrancyGuard {
     {
         Receipt[] storage all = receipts[id];
         if (offset >= all.length) return page;
-        uint256 end = offset + limit > all.length ? all.length : offset + limit;
+        uint256 end = limit > all.length - offset ? all.length : offset + limit;
         page = new Receipt[](end - offset);
         for (uint256 i = offset; i < end; ++i) {
             page[i - offset] = all[i];
@@ -362,6 +383,7 @@ contract Earmark is IEarmark, EIP712, ReentrancyGuard {
     // ---------------------------------------------------------------- internals
 
     /// @dev Policy checks in the documented order. `checkWindow` is false when an owner approves.
+    /// `validAfter` is enforced earlier, in `settle`, by reverting.
     function _check(Envelope storage e, PaymentIntent memory i, bool checkWindow)
         internal
         view
@@ -370,10 +392,7 @@ contract Earmark is IEarmark, EIP712, ReentrancyGuard {
         if (e.status != EnvelopeStatus.Open) return Reason.EnvelopeNotOpen;
         if (frozen[e.owner]) return Reason.OwnerFrozen;
         if (block.timestamp >= e.expiresAt) return Reason.EnvelopeExpired;
-        if (checkWindow) {
-            if (block.timestamp < i.validAfter) return Reason.IntentNotYetValid;
-            if (block.timestamp >= i.validBefore) return Reason.IntentExpired;
-        }
+        if (checkWindow && block.timestamp >= i.validBefore) return Reason.IntentExpired;
         if (i.amount == 0) return Reason.ZeroAmount;
         if (
             !inScope[i.envelopeId][scopeKey(i.payee, i.resourceId)]
@@ -408,22 +427,23 @@ contract Earmark is IEarmark, EIP712, ReentrancyGuard {
         return (IntentStatus.Refused, Reason.TransferFailed);
     }
 
-    /// @dev Calls token.transfer and reports success without reverting. Copies at most 32 bytes of return
-    /// data. Reverts with InsufficientGas if the call failed with too little gas left, so a relayer cannot
-    /// starve the transfer to burn a valid intent as TransferFailed.
+    /// @dev Calls token.transfer with exactly TRANSFER_GAS and reports success without reverting.
+    /// Reverts with InsufficientGas unless the full stipend can be forwarded, so a relayer cannot starve
+    /// the transfer (directly, or through the token's proxy) to burn a valid intent as TransferFailed.
+    /// Copies at most 32 bytes of return data.
     function _tryTransfer(address to, uint256 amount) internal returns (bool ok) {
         bytes memory data = abi.encodeCall(IERC20.transfer, (to, amount));
         address t = address(token);
-        uint256 gasBefore = gasleft();
+        uint256 stipend = TRANSFER_GAS;
+        if (gasleft() < stipend + stipend / 63 + 10_000) revert InsufficientGas();
         bool success;
         uint256 retSize;
         uint256 retWord;
         assembly ("memory-safe") {
-            success := call(gas(), t, 0, add(data, 0x20), mload(data), 0, 0x20)
+            success := call(stipend, t, 0, add(data, 0x20), mload(data), 0, 0x20)
             retSize := returndatasize()
             retWord := mload(0)
         }
-        if (!success && gasleft() <= gasBefore / 63) revert InsufficientGas();
         ok = success && (retSize == 0 || (retSize >= 32 && retWord == 1));
     }
 
@@ -467,6 +487,7 @@ contract Earmark is IEarmark, EIP712, ReentrancyGuard {
         e = envelopes[id];
         if (e.owner != msg.sender) revert NotEnvelopeOwner();
         if (e.status != EnvelopeStatus.Open) revert EnvelopeNotOpen();
+        if (block.timestamp >= e.expiresAt) revert EnvelopeExpired();
     }
 
     function _queuedOwnedBy(bytes32 digest) internal view returns (PaymentIntent memory intent) {

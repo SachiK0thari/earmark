@@ -119,4 +119,28 @@ contract EarmarkForkTest is Test {
         assertEq(uint8(why), uint8(IEarmark.Reason.TransferFailed));
         assertEq(earmark.getEnvelope(id).spent, 0);
     }
+
+    /// Regression (review finding): on the real tUSD8 proxy, no relayer gas limit turns a valid payment
+    /// into TransferFailed. Each attempt either reverts (intent kept) or pays.
+    function test_realTusd8_gasSweepNeverBurnsIntent() public {
+        vm.startPrank(owner);
+        TUSD8.approve(address(earmark), 5e6);
+        earmark.deposit(5e6);
+        IEarmark.Scope[] memory scopes = new IEarmark.Scope[](1);
+        scopes[0] = IEarmark.Scope(merchant, 0);
+        uint256 id = earmark.openEnvelope(agent, 0, 4e6, 2e6, 0, uint64(block.timestamp + 1 days), scopes, "");
+        vm.stopPrank();
+
+        (IEarmark.PaymentIntent memory i, bytes memory sig) = _intent(id, merchant, 1e6, "sweep");
+        uint256 paidRuns;
+        for (uint256 g = 40_000; g <= 400_000; g += 4_000) {
+            uint256 snap = vm.snapshot();
+            try earmark.settle{gas: g}(i, sig) returns (IEarmark.IntentStatus st, IEarmark.Reason) {
+                assertEq(uint8(st), uint8(IEarmark.IntentStatus.Paid), "never refused for gas");
+                ++paidRuns;
+            } catch {}
+            vm.revertTo(snap);
+        }
+        assertGt(paidRuns, 0);
+    }
 }

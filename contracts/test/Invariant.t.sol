@@ -79,7 +79,7 @@ contract Handler is Test {
         uint256 id = bound(idSeed, 1, n);
         IEarmark.Envelope memory e = earmark.getEnvelope(id);
         uint256 free = earmark.freeBalance(e.owner);
-        if (e.status != IEarmark.EnvelopeStatus.Open || free == 0) return;
+        if (e.status != IEarmark.EnvelopeStatus.Open || free == 0 || block.timestamp >= e.expiresAt) return;
         vm.prank(e.owner);
         earmark.topUp(id, bound(amount, 1, free));
     }

@@ -23,7 +23,6 @@ interface IEarmark {
         EnvelopeNotOpen,
         OwnerFrozen,
         EnvelopeExpired,
-        IntentNotYetValid,
         IntentExpired,
         ZeroAmount,
         NotInScope,
@@ -139,5 +138,7 @@ interface IEarmark {
     error BadSignature();
     error NotQueued();
     error InsufficientGas();
+    error IntentNotYetValid();
+    error EnvelopeExpired();
     error DepositFailed();
 }
