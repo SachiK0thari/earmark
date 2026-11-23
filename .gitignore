@@ -27,3 +27,4 @@ implementation.md
 guidelines.md
 reports/
 research_notes/
+*.recovery.lock
