@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { getAbiItem, zeroHash } from "viem";
-import { aevumClient, aevumTestnet, findReceipt, getLogsChunked, isFinalized, sendLegacy, waitForReceipt, ReceiptTimeoutError } from "../../src/chain/index.ts";
+import { encodeFunctionData, getAbiItem, zeroHash } from "viem";
+import { aevumClient, aevumTestnet, findReceipt, getLogsChunked, isFinalized, sendAndWait, sendLegacy, waitForReceipt, ReceiptTimeoutError } from "../../src/chain/index.ts";
 import { closeEnvelope, earmarkAbi, envelopeIdsOf, explain, freeBalance, getEnvelope, hashIntent, openEnvelope, relayDeposit, remaining, setScope, signDeposit, signIntent, topUp, withdraw, type PaymentIntent } from "../../src/earmark/index.ts";
-import { assertTusd8, tusd8Abi } from "../../src/tusd8/index.ts";
+import { assertTusd8, depositAuthorization, signTransferWithAuthorization, splitSignature, tusd8Abi } from "../../src/tusd8/index.ts";
 import { CHAIN_ID, EARMARK, fresh, token, world, type World } from "./setup.ts";
 
 let w: World;
@@ -62,6 +62,21 @@ describe("earmark", () => {
     const fine = await signDeposit(payer, CHAIN_ID, EARMARK, token, 2n);
     const forged = { ...fine, authorization: { ...fine.authorization, value: 1n } };
     await expect(relayDeposit(relayer, forged).catch((e) => Promise.reject(new Error(explain(e))))).rejects.toThrow(/does not match/);
+  });
+
+  it("moves tUSD8 with a transfer signed by a wallet that has no gas, exactly once", async () => {
+    const payer = fresh();
+    const to = fresh().address;
+    await w.deal(payer.address, 9n);
+    const a = depositAuthorization(payer.address, to, 9n);
+    const { v, r, s } = splitSignature(await signTransferWithAuthorization(payer, CHAIN_ID, a));
+    const call = { abi: tusd8Abi, functionName: "transferWithAuthorization", args: [a.from, a.to, a.value, a.validAfter, a.validBefore, a.nonce, v, r, s] } as const;
+    const send = () => sendAndWait({ client: w.client, account: w.owner, to: token, data: encodeFunctionData(call), gas: 200_000n });
+    await send();
+    expect(await w.client.readContract({ address: token, abi: tusd8Abi, functionName: "balanceOf", args: [to] })).toBe(9n);
+    expect(await w.client.getBalance({ address: payer.address })).toBe(0n);
+    await expect(send()).rejects.toThrow(/reverted/);
+    await expect(signTransferWithAuthorization(w.owner, CHAIN_ID, a)).rejects.toThrow(/Only `from`/);
   });
 
   it("runs an envelope's life and returns the change", async () => {

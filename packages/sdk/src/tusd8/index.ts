@@ -28,6 +28,7 @@ export const tusd8Abi = parseAbi([
   "function transfer(address to, uint256 amount) returns (bool)",
   "function authorizationState(address authorizer, bytes32 nonce) view returns (bool)",
   "function receiveWithAuthorization(address from, address to, uint256 value, uint256 validAfter, uint256 validBefore, bytes32 nonce, uint8 v, bytes32 r, bytes32 s)",
+  "function transferWithAuthorization(address from, address to, uint256 value, uint256 validAfter, uint256 validBefore, bytes32 nonce, uint8 v, bytes32 r, bytes32 s)",
   "event Transfer(address indexed from, address indexed to, uint256 value)",
 ]);
 
@@ -87,6 +88,25 @@ export async function signReceiveWithAuthorization(
 ): Promise<Hex> {
   if (!isAddressEqual(account.address, authorization.from)) throw new Error("Only `from` can sign this authorization");
   return account.signTypedData(receiveAuthorizationTypedData(chainId, token, authorization));
+}
+
+/**
+ * A gasless transfer between wallets: `from` signs, anyone submits. Unlike `receiveWithAuthorization`, any
+ * caller may submit it, so a contract must never use it to credit a deposit.
+ */
+export async function signTransferWithAuthorization(
+  account: LocalAccount,
+  chainId: number,
+  authorization: DepositAuthorization,
+  token: Address = TUSD8_ADDRESS,
+): Promise<Hex> {
+  if (!isAddressEqual(account.address, authorization.from)) throw new Error("Only `from` can sign this authorization");
+  return account.signTypedData({
+    domain: tusd8Domain(chainId, token),
+    types: { TransferWithAuthorization: receiveWithAuthorizationTypes.ReceiveWithAuthorization },
+    primaryType: "TransferWithAuthorization",
+    message: authorization,
+  });
 }
 
 /** Splits a 65-byte signature into the v, r, s the token expects. */
