@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { useAccount } from "wagmi";
 import { formatEther, type EIP1193Provider } from "viem";
@@ -73,7 +74,7 @@ export function Setup({ owner }: { owner: Owner }) {
             {!owner.isConnected && (
               <>
                 {hasWallet === false ? (
-                  <Notice tone="warn" className="mt-2">No wallet found in this browser. Install one such as MetaMask or Rabby and reload. You can watch the live demo without one.</Notice>
+                  <Notice tone="warn" className="mt-2">No wallet found in this browser. Install one, such as <External href="https://metamask.io/download">MetaMask</External> or <External href="https://rabby.io">Rabby</External>, then reload this page. If you have one, check that it is switched on for this browser profile. The <Link className="link" href="/demo">live demo</Link> needs no wallet.</Notice>
                 ) : (
                   <ConnectWallet />
                 )}
