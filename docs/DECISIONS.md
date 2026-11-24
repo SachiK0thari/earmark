@@ -270,4 +270,4 @@ Recorded in `docs/deployments.json`; forge's broadcast record is committed under
 - [ ] In `.env`, set `AGENT_MODEL=deepseek/deepseek-v4.1-flash-1017`. A value with spaces is not a model id and stops Foundry reading the rest of the file.
 - [x] Run `pnpm merchant` and `pnpm agent scenario all --approve` on Aevum (24 Nov).
 - [ ] Choose hosting for the merchant and web app before Phase 6 ends.
-- [ ] Send the relayer (`0xe678…ddB6`) some tQDAY before Phase 6: it holds none.
+- [x] Send the relayer (`0xe678…ddB6`) some tQDAY before Phase 6 (0.05 on 24 Nov).
