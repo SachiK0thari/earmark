@@ -231,7 +231,19 @@ Recorded in `docs/deployments.json`; forge's broadcast record is committed under
 
 `apps/merchant` (Hono, six endpoints of the plan plus `GET /api/catalog`), `apps/agent` (tools and five scripted scenarios), `pnpm recycle`, and `sqliteQuoteStore` in `@earmark/sdk/x402-server/sqlite`.
 
-**Results:** SDK 81 unit and 38 fork tests, merchant 16 unit and 4 fork tests, agent 9 fork tests, all passing. `pnpm merchant`, `pnpm agent scenario`, `pnpm recycle` and `curl` were also run as separate processes on a fork. **Not yet run on Aevum:** the scenarios and the merchant; they need the keystore password.
+**Results:** SDK 81 unit and 38 fork tests, merchant 16 unit and 4 fork tests, agent 9 fork tests, all passing. `pnpm merchant`, `pnpm agent scenario`, `pnpm recycle` and `curl` were also run as separate processes on a fork.
+
+**Run on Aevum (24 Nov):** `pnpm agent scenario all --approve` against `pnpm merchant` on localhost. Envelopes 2 to 6, 23 transactions in blocks 4032528 to 4032625, read back separately from the RPC: all succeeded with the expected events.
+
+| Scenario | Envelope | Spent | Refused | Returned | Outcome on chain |
+|---|---|---|---|---|---|
+| happy | 2 | 0.012 | 0 | 0.038 | two payments executed |
+| off-task | 3 | 0 | 0.02 | 0.05 | [refused, reason 6 NotInScope](https://explorer-test.qday.info/tx/0x5b3831f6a12320fc3bba90161983d852ef08b1fbf2c02eff39a798808efd3d11) |
+| over-budget | 4 | 0.01 | 0.01 | 0.005 | second payment refused, reason 8 ExceedsBudget |
+| approval | 5 | 0.1 | 0 | 0.02 | queued, then [approved and executed in one transaction](https://explorer-test.qday.info/tx/0x083b008f42e6af40868caf884bc96256a8e584c44cbc87151eeef0114c4e0e9f) |
+| after-close | 6 | 0.002 | 0.002 | 0.048 | payment after the close refused, reason 1 EnvelopeNotOpen |
+
+0.124 tUSD8 spent, all held by the payee. Agent balance 0. Queued and executed digests in `approval` are the same.
 
 **Choices and changes from the plan:**
 1. **Quote store: Node's built-in SQLite.** No native dependency to compile in Docker. It is marked experimental in Node 22, and needs 22.13 or later. Writes are synchronous and flushed before a settlement is broadcast. A test kills a real merchant process with SIGKILL while a payment is queued, and again while one is settling: the queued one is served after approval, the settling one is paid once. Replacing the file with an in-memory database makes both tests fail.
@@ -256,6 +268,6 @@ Recorded in `docs/deployments.json`; forge's broadcast record is committed under
 - [x] Run `pnpm evidence` in a terminal, then commit `docs/deployments.json` and `README.md` (24 Nov).
 - [x] Model key for LLM mode: `OPENROUTER_API_KEY` is set (24 Nov).
 - [ ] In `.env`, set `AGENT_MODEL=deepseek/deepseek-v4.1-flash-1017`. A value with spaces is not a model id and stops Foundry reading the rest of the file.
-- [ ] Run `pnpm merchant` and `pnpm agent scenario all --approve` on Aevum.
+- [x] Run `pnpm merchant` and `pnpm agent scenario all --approve` on Aevum (24 Nov).
 - [ ] Choose hosting for the merchant and web app before Phase 6 ends.
 - [ ] Send the relayer (`0xe678…ddB6`) some tQDAY before Phase 6: it holds none.
