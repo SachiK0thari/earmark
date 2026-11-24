@@ -1,5 +1,6 @@
 /** Adding and switching networks. Only wallets that are on the wrong chain need it. */
 import { numberToHex, type EIP1193Provider } from "viem";
+import { explain } from "@earmark/sdk/earmark";
 import { chain, RPC_URL } from "./config";
 
 /** QDay runs three networks. Naming the one a wallet is on is more use than its number. */
@@ -11,6 +12,15 @@ const OTHER_NETWORKS: Record<number, string> = {
   1: "Ethereum (1)",
 };
 export const networkLabel = (id: number) => OTHER_NETWORKS[id] ?? `chain ${id}`;
+
+/** A wallet's own error. Wallets often reject with a plain object instead of an Error. */
+export function walletError(error: unknown): string {
+  const { code, message } = (typeof error === "object" && error !== null ? error : {}) as { code?: number; message?: unknown };
+  if (code === 4001) return "You cancelled the request in your wallet. Nothing changed.";
+  if (code === -32002) return "Your wallet already has a request open. Open the wallet and answer it there.";
+  if (error instanceof Error) return explain(error).slice(0, 200);
+  return typeof message === "string" && message ? message.slice(0, 200) : "The wallet did not say what went wrong. Open it, close any pending request and try again.";
+}
 
 export const CHAIN_DETAILS = {
   chainName: chain.id === 44005 ? "QDay Aevum" : chain.name,

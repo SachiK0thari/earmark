@@ -3,10 +3,9 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { useAccount } from "wagmi";
 import { formatEther, type EIP1193Provider } from "viem";
-import { explain } from "@earmark/sdk/earmark";
 import { formatTusd8, TUSD8_ADDRESS, TUSD8_DECIMALS } from "@earmark/sdk/tusd8";
 import { chain, EARMARK } from "@/lib/config";
-import { CHAIN_DETAILS, networkLabel, switchToChain } from "@/lib/wallet";
+import { CHAIN_DETAILS, networkLabel, switchToChain, walletError } from "@/lib/wallet";
 import { AddressLink, Button, Card, cx, External, Notice } from "../ui";
 import { Account, ConnectWallet } from "./Connect";
 import type { useOwner } from "./useOwner";
@@ -19,6 +18,7 @@ export function Setup({ owner }: { owner: Owner }) {
   const { connector } = useAccount();
   const [hasWallet, setHasWallet] = useState<boolean>();
   const [error, setError] = useState<string>();
+  const [asking, setAsking] = useState(false);
   const s = owner.state;
 
   useEffect(() => {
@@ -40,14 +40,19 @@ export function Setup({ owner }: { owner: Owner }) {
 
   const act = async (work: (provider: EIP1193Provider) => Promise<unknown>) => {
     setError(undefined);
+    setAsking(true);
     try {
       if (!connector) throw new Error("Connect your wallet first.");
       await work((await connector.getProvider()) as EIP1193Provider);
     } catch (e) {
-      const code = (e as { code?: number }).code;
-      setError(code === 4001 ? "You cancelled the request in your wallet. Nothing changed." : explain(e).slice(0, 200));
+      console.warn("[wallet]", e);
+      setError(walletError(e));
+    } finally {
+      setAsking(false);
     }
   };
+  // A request answered in the wallet itself makes an old complaint stale.
+  useEffect(() => setError(undefined), [owner.walletChainId]);
 
   if (owner.connecting && !owner.isConnected) return <Card className="p-6 text-soft">Looking for your wallet…</Card>;
 
@@ -97,7 +102,8 @@ export function Setup({ owner }: { owner: Owner }) {
                   {CHAIN_DETAILS.explorer && <><dt className="text-soft">Explorer</dt><dd className="num break-all">{CHAIN_DETAILS.explorer}</dd></>}
                 </dl>
                 <p className="mt-2 text-[14px] text-soft">Check that your wallet shows these same values before you accept.</p>
-                <Button className="mt-3" onClick={() => act(switchToChain)}>Add and switch network</Button>
+                <Button className="mt-3" disabled={asking} onClick={() => act(switchToChain)}>{asking ? "Confirm in your wallet…" : "Add and switch network"}</Button>
+                {error && <Notice tone="bad" className="mt-3">{error}</Notice>}
               </>
             )}
           </Step>
@@ -113,6 +119,7 @@ export function Setup({ owner }: { owner: Owner }) {
               <Button
                 kind="plain"
                 className="mt-2 !py-1.5"
+                disabled={asking}
                 onClick={() => act((p) => p.request({ method: "wallet_watchAsset", params: { type: "ERC20", options: { address: TUSD8_ADDRESS, symbol: "tUSD8", decimals: TUSD8_DECIMALS } } } as never))}
               >
                 + Add tUSD8 to the wallet
@@ -126,7 +133,7 @@ export function Setup({ owner }: { owner: Owner }) {
           </Step>
         </ol>
         {owner.failed && <Notice tone="bad" className="mt-5">The chain did not answer. Trying again…</Notice>}
-        {error && <Notice tone="bad" className="mt-5">{error}</Notice>}
+        {error && owner.onChain && <Notice tone="bad" className="mt-5">{error}</Notice>}
       </div>
     </Card>
   );

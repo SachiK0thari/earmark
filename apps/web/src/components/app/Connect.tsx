@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useAccount, useConnect, useDisconnect, type Connector } from "wagmi";
-import { explain } from "@earmark/sdk/earmark";
+import { walletError } from "@/lib/wallet";
 import { AddressLink, Button, Notice } from "../ui";
 
 /** One button per wallet the browser announces (EIP-6963), or the single injected one. */
@@ -16,7 +16,7 @@ export function ConnectWallet() {
     try {
       await connectAsync({ connector });
     } catch (e) {
-      const text = explain(e);
+      const text = walletError(e);
       setError(/provider not found/i.test(text) ? "No wallet answered. Unlock your wallet extension and reload." : text);
     }
   }
