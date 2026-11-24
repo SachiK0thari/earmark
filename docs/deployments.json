@@ -16,6 +16,59 @@
         "evmVersion": "shanghai",
         "optimizerRuns": 200
       }
+    },
+    "evidence": {
+      "ranAt": "2026-11-24T18:15:39.244Z",
+      "gitCommit": "ea9324492a784c84cd6cd35293edad55bdb3173f",
+      "gitDirty": false,
+      "envelopeId": 1,
+      "payee": "0x59fe46674e4CEaA882f3c9Ab49b62dC5F96614aF",
+      "sourceVerified": true,
+      "finalWhenRecorded": false,
+      "steps": [
+        {
+          "step": "deposit",
+          "what": "0.05 tUSD8 with one signature (EIP-3009); the owner paid no gas",
+          "transaction": "0x5df1768fa2e2f5192b5d87d7182485e0f7c7038065743a8e24020826bab9dc1f",
+          "block": 4023597
+        },
+        {
+          "step": "open",
+          "what": "envelope 1: budget 0.05, at most 0.03 per payment, /api/weather and /api/report only",
+          "transaction": "0x99bf9190a872291a39424be699d5562b0cf8e2be14c5b0f83d8ddc50d14e196f",
+          "block": 4023602
+        },
+        {
+          "step": "paid",
+          "what": "/api/weather for 0.002 tUSD8",
+          "transaction": "0x2d2dd08372fb27902bc34565a283ce1d344e9384e239cd37930ff88ad010ae3f",
+          "block": 4023606
+        },
+        {
+          "step": "refused",
+          "what": "/api/leads: same merchant, under every cap, not in this task's envelope (NotInScope)",
+          "transaction": "0xaa9ed3f4100e8583eab8edab2c572d24b5a6b7e766b75ed49e60b3b948f7441b",
+          "block": 4023610
+        },
+        {
+          "step": "queued",
+          "what": "/api/report for 0.02 tUSD8, above the approval threshold",
+          "transaction": "0x7f9d7e06aa6f6c8fd87ea2f5dcb6262cea9b62d1ed48ffcc3ed8b12598fe7d51",
+          "block": 4023613
+        },
+        {
+          "step": "approved",
+          "what": "the owner approved it; the agent's original signature was paid",
+          "transaction": "0xd6ebb8e9a4e4668c0e4843c451f9dfc85511d1c05684be5cbe66dd41c875646e",
+          "block": 4023617
+        },
+        {
+          "step": "close",
+          "what": "0.028 tUSD8 returned to the owner",
+          "transaction": "0x3a34f0da241f38dad3aefec250e0292e467ba05569218aad1dd3768fafa9155a",
+          "block": 4023622
+        }
+      ]
     }
   }
 }

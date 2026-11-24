@@ -7,7 +7,17 @@ Work in progress: the full README comes with the submission. Decisions and test 
 ## Evidence
 
 <!-- evidence:start -->
-Not recorded yet.
+Envelope 1 on [Earmark](https://explorer-test.qday.info/address/0x2649c049603c218deD74fA88c868F6a5a3F784C8), replayed by `pnpm evidence` at 2026-11-24T18:15:39.244Z.
+
+| Step | What happened | Transaction | Block |
+| --- | --- | --- | --- |
+| deposit | 0.05 tUSD8 with one signature (EIP-3009); the owner paid no gas | [`0x5df1768f…b9dc1f`](https://explorer-test.qday.info/tx/0x5df1768fa2e2f5192b5d87d7182485e0f7c7038065743a8e24020826bab9dc1f) | 4023597 |
+| open | envelope 1: budget 0.05, at most 0.03 per payment, /api/weather and /api/report only | [`0x99bf9190…4e196f`](https://explorer-test.qday.info/tx/0x99bf9190a872291a39424be699d5562b0cf8e2be14c5b0f83d8ddc50d14e196f) | 4023602 |
+| paid | /api/weather for 0.002 tUSD8 | [`0x2d2dd083…10ae3f`](https://explorer-test.qday.info/tx/0x2d2dd08372fb27902bc34565a283ce1d344e9384e239cd37930ff88ad010ae3f) | 4023606 |
+| refused | /api/leads: same merchant, under every cap, not in this task's envelope (NotInScope) | [`0xaa9ed3f4…f7441b`](https://explorer-test.qday.info/tx/0xaa9ed3f4100e8583eab8edab2c572d24b5a6b7e766b75ed49e60b3b948f7441b) | 4023610 |
+| queued | /api/report for 0.02 tUSD8, above the approval threshold | [`0x7f9d7e06…fe7d51`](https://explorer-test.qday.info/tx/0x7f9d7e06aa6f6c8fd87ea2f5dcb6262cea9b62d1ed48ffcc3ed8b12598fe7d51) | 4023613 |
+| approved | the owner approved it; the agent's original signature was paid | [`0xd6ebb8e9…75646e`](https://explorer-test.qday.info/tx/0xd6ebb8e9a4e4668c0e4843c451f9dfc85511d1c05684be5cbe66dd41c875646e) | 4023617 |
+| close | 0.028 tUSD8 returned to the owner | [`0x3a34f0da…a9155a`](https://explorer-test.qday.info/tx/0x3a34f0da241f38dad3aefec250e0292e467ba05569218aad1dd3768fafa9155a) | 4023622 |
 <!-- evidence:end -->
 
 ## Run it
