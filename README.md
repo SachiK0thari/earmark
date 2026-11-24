@@ -22,15 +22,21 @@ Envelope 1 on [Earmark](https://explorer-test.qday.info/address/0x2649c049603c21
 
 ## Run it
 
-Needs Node 22+, pnpm 10.8.1 and Foundry.
+Needs Node 22.13+, pnpm 10.8.1 and Foundry.
 
 ```bash
 git submodule update --init --recursive
 pnpm install
 make test              # contract tests
-make test-sdk          # SDK types, unit tests and fork tests
+make test-sdk          # SDK, merchant and agent: types, unit tests and fork tests
 pnpm evidence --fork   # the whole cycle on a throwaway fork: no keys, no funds
 pnpm evidence          # the same on Aevum testnet, recorded above
+
+pnpm agent list                   # the five scripted scenarios
+pnpm agent scenario all --fork    # all of them on a throwaway fork, merchant included: no keys, no funds
+pnpm merchant                     # the demo merchant on Aevum, http://localhost:4021
+pnpm agent scenario happy         # one scenario on Aevum, against that merchant (second terminal)
+pnpm recycle                      # sends the merchant's tUSD8 back to the owner
 ```
 
 `pnpm evidence` signs with the encrypted Foundry keystores named in `.env` (see [.env.example](.env.example)) and asks before it sends anything.

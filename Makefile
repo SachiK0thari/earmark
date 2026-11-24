@@ -22,10 +22,10 @@ test:
 test-fork:
 	cd contracts && forge test --match-path 'test/fork/*' --fork-url $(AEVUM_RPC_URL)
 
-## SDK: types, unit tests, then the x402 and contract tests on a throwaway fork.
+## SDK, merchant and agent: types, unit tests, then the tests on throwaway forks.
 test-sdk: build
 	node tools/gen-abi.mjs --check
-	pnpm typecheck && pnpm test && pnpm --filter @earmark/sdk test:fork
+	pnpm typecheck && pnpm test && pnpm -r --workspace-concurrency=1 test:fork
 
 ## Regenerate the SDK's ABI from the compiled contract.
 abi: build

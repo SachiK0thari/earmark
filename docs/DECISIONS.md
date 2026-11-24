@@ -206,7 +206,7 @@ Results after the fixes: 67 unit/fuzz/invariant tests and 9 fork tests pass; cov
 
 Recorded in `docs/deployments.json`; forge's broadcast record is committed under `contracts/broadcast/Deploy.s.sol/44005/` (its sensitive-values cache stays ignored). `record-deployment.py` now reads the block timestamp via `cast`, because python.org's macOS Python has no TLS roots.
 
-**Evidence:** `pnpm evidence` is built (next section). Phase 2 closes when it has run on Aevum with the owner's keystore password; it has only been rehearsed on local forks.
+**Evidence:** `pnpm evidence` is built (next section). It ran on Aevum on 24 Nov at 18:15 UTC (envelope 1, blocks 4,023,597 to 4,023,622, commit `3abbb7a`). Read back independently the same day: all seven transactions succeeded at the recorded blocks with the expected events, the envelope is closed with 0.022 spent and 0.028 returned, and the agent holds nothing. **Phase 2 is closed.**
 
 ## Phase 3: SDK, x402 and the evidence script (23 Nov)
 
@@ -225,7 +225,24 @@ Recorded in `docs/deployments.json`; forge's broadcast record is committed under
 8. **`settle` gas limit is fixed at 700,000.** Measured on first payments: paid 236,745, refused 186,631, queued 347,163.
 9. **Evidence uses the gasless deposit**, and tops the facilitator up from the owner (0.05 tQDAY) when it holds less than 0.01. The Earmark address on the local fork is the Aevum one, so no fork deploy is needed.
 
-**Known limits:** quotes live in the merchant's memory by default, so a restart loses queued and in-flight quotes (the payment stays visible on chain; pass a persistent `QuoteStore`). Rate limits are per process.
+**Known limits:** quotes live in the merchant's memory by default, so a restart loses queued and in-flight quotes (the payment stays visible on chain; pass a persistent `QuoteStore`, as the merchant does since Phase 4). Rate limits are per process.
+
+## Phase 4: merchant, and the scripted half of Phase 5 (24 Nov)
+
+`apps/merchant` (Hono, six endpoints of the plan plus `GET /api/catalog`), `apps/agent` (tools and five scripted scenarios), `pnpm recycle`, and `sqliteQuoteStore` in `@earmark/sdk/x402-server/sqlite`.
+
+**Results:** SDK 81 unit and 38 fork tests, merchant 16 unit and 4 fork tests, agent 9 fork tests, all passing. `pnpm merchant`, `pnpm agent scenario`, `pnpm recycle` and `curl` were also run as separate processes on a fork. **Not yet run on Aevum:** the scenarios and the merchant; they need the keystore password.
+
+**Choices and changes from the plan:**
+1. **Quote store: Node's built-in SQLite.** No native dependency to compile in Docker. It is marked experimental in Node 22, and needs 22.13 or later. Writes are synchronous and flushed before a settlement is broadcast. A test kills a real merchant process with SIGKILL while a payment is queued, and again while one is settling: the queued one is served after approval, the settling one is paid once. Replacing the file with an in-memory database makes both tests fail.
+2. **The owner closes the envelope, not the agent.** The plan has `finish_task` close it, but the agent holds no gas, so it cannot send that transaction. The agent asks, and the owner's account closes. The contract still accepts a close from the agent.
+3. **`approval` waits for the dashboard,** or takes `--approve` to use the owner's key until the dashboard exists.
+4. **Sample data is fixed and says so** in every response, so a live source cannot fail after a payment. Bad parameters get 400 before any payment is asked for.
+5. **`GET /api/catalog`** is new: the web app picks an envelope's scope from it. The owner's side recomputes resource ids and checks the payee itself rather than trusting the catalogue.
+6. **Recycle uses a signed EIP-3009 transfer** submitted by the owner, because the payee holds no gas.
+7. **LLM mode moves from `@anthropic-ai/sdk` to OpenRouter** (user's choice), default `deepseek/deepseek-v4.1-flash-1017`, listed with tool support on 24 Nov. Nothing in the trust model depends on the model. Not built yet.
+
+**Known limits:** daily caps and rate limits still live in memory, so a restart resets them. One merchant process per facilitator key.
 
 ## Open items for the user
 
@@ -236,5 +253,9 @@ Recorded in `docs/deployments.json`; forge's broadcast record is committed under
 - [x] Run `bash scripts/import-keys.sh` in a terminal (done 23 Nov; five keystores verified).
 - [x] Confirm the name and the rubric (23 Nov).
 - [x] Choose the track (23 Nov).
-- [ ] Run `pnpm evidence` in a terminal (sends 0.05 tQDAY to the facilitator; spends 0.022 tUSD8), then commit `docs/deployments.json` and `README.md`.
-- [ ] `ANTHROPIC_API_KEY` by 2 Dec.
+- [x] Run `pnpm evidence` in a terminal, then commit `docs/deployments.json` and `README.md` (24 Nov).
+- [x] Model key for LLM mode: `OPENROUTER_API_KEY` is set (24 Nov).
+- [ ] In `.env`, set `AGENT_MODEL=deepseek/deepseek-v4.1-flash-1017`. A value with spaces is not a model id and stops Foundry reading the rest of the file.
+- [ ] Run `pnpm merchant` and `pnpm agent scenario all --approve` on Aevum.
+- [ ] Choose hosting for the merchant and web app before Phase 6 ends.
+- [ ] Send the relayer (`0xe678…ddB6`) some tQDAY before Phase 6: it holds none.
