@@ -15,7 +15,12 @@ export const viewport: Viewport = { themeColor: "#eef2f6" };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${sans.variable} ${mono.variable}`}>
+    // Extensions write attributes on <html> before React starts. Only this element's own attributes are excused.
+    <html lang="en" className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
+      <head>
+        {/* Dark Reader's own opt-out: the outcome colours carry meaning, so it should not recolour them. */}
+        <meta name="darkreader-lock" />
+      </head>
       <body className="min-h-dvh text-base leading-relaxed">
         <Header />
         {children}
