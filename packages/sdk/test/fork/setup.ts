@@ -32,10 +32,10 @@ export async function world() {
   await deposit(asOwner, token, 4_000_000n);
 
   /** Opens an envelope for a new agent that holds nothing. Scope: /api/weather, /api/fx and /api/report. */
-  async function envelope(over: Partial<OpenEnvelope> = {}): Promise<{ id: bigint; agent: LocalAccount }> {
+  async function envelope(over: Partial<OpenEnvelope> = {}): Promise<{ id: bigint; agent: LocalAccount; opened: Hex }> {
     const agent = fresh();
     const { timestamp } = await client.getBlock();
-    const { id } = await openEnvelope(asOwner, {
+    const { id, receipt } = await openEnvelope(asOwner, {
       agent: agent.address,
       taskHash: zeroHash,
       budget: 50_000n,
@@ -45,7 +45,7 @@ export async function world() {
       scopes: ["/api/weather", "/api/fx", "/api/report"].map((p) => ({ payee: payTo, resourceId: resourceIdFor(ORIGIN + p) })),
       ...over,
     });
-    return { id, agent };
+    return { id, agent, opened: receipt.transactionHash };
   }
 
   function merchant(over: Partial<EarmarkServerConfig> = {}) {
