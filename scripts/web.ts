@@ -8,6 +8,8 @@
  *     --port <n>       default 3000
  */
 import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { TUSD8_ADDRESS } from "@earmark/sdk/tusd8";
@@ -49,6 +51,14 @@ if (!onFork) {
 }
 
 const cwd = fileURLToPath(new URL("../apps/web", import.meta.url));
+// The dev cache holds inlined chain settings, and reloads forever if they change underneath it.
+const marker = join(cwd, ".next", "earmark-chain");
+const chainId = env.NEXT_PUBLIC_CHAIN_ID ?? "44005";
+if (!args.includes("--start")) {
+  if (existsSync(marker) ? readFileSync(marker, "utf8") !== chainId : existsSync(join(cwd, ".next", "dev"))) rmSync(join(cwd, ".next", "dev"), { recursive: true, force: true });
+  mkdirSync(join(cwd, ".next"), { recursive: true });
+  writeFileSync(marker, chainId);
+}
 const child = spawn("pnpm", ["exec", "next", args.includes("--start") ? "start" : "dev", "-p", port], { cwd, env, stdio: "inherit" });
 child.on("exit", (code) => {
   stop();

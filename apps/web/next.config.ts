@@ -2,15 +2,16 @@ import { fileURLToPath } from "node:url";
 import type { NextConfig } from "next";
 
 const isDev = process.env.NODE_ENV === "development";
-// The browser talks to this app and to the chain's RPC, nothing else. Wallet extensions inject themselves.
+// The browser talks to this app, the chain's RPC and the demo merchant (to try an envelope), nothing else. Wallet extensions inject themselves.
 const rpc = process.env.NEXT_PUBLIC_RPC_URL || "https://rpc-test.qday.info";
+const merchant = process.env.MERCHANT_PUBLIC_URL?.trim() || "http://localhost:4021";
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  `connect-src 'self' ${new URL(rpc).origin}${isDev ? " ws:" : ""}`,
+  `connect-src 'self' ${new URL(rpc).origin} ${new URL(merchant).origin}${isDev ? " ws:" : ""}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -18,8 +19,6 @@ const csp = [
 ].join("; ");
 
 const config: NextConfig = {
-  // A dev server on a fork and one on Aevum inline different values, and must not share a cache.
-  distDir: process.env.NEXT_PUBLIC_CHAIN_ID === "440050" ? ".next-fork" : ".next",
   output: "standalone",
   outputFileTracingRoot: fileURLToPath(new URL("../..", import.meta.url)),
   turbopack: { root: fileURLToPath(new URL("../..", import.meta.url)) },

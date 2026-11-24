@@ -1,0 +1,38 @@
+/** Adding and switching networks. Only wallets that are on the wrong chain need it. */
+import { numberToHex, type EIP1193Provider } from "viem";
+import { chain, RPC_URL } from "./config";
+
+/** QDay runs three networks. Naming the one a wallet is on is more use than its number. */
+const OTHER_NETWORKS: Record<number, string> = {
+  44001: "QDay mainnet (44001), where tokens have real value",
+  44003: "the old QDay testnet (44003)",
+  440050: "a local fork (440050)",
+  44005: "QDay Aevum (44005)",
+  1: "Ethereum (1)",
+};
+export const networkLabel = (id: number) => OTHER_NETWORKS[id] ?? `chain ${id}`;
+
+export const CHAIN_DETAILS = {
+  chainName: chain.id === 44005 ? "QDay Aevum" : chain.name,
+  chainId: chain.id,
+  rpcUrl: RPC_URL,
+  symbol: chain.nativeCurrency.symbol,
+  explorer: chain.blockExplorers?.default.url,
+};
+
+export async function switchToChain(provider: EIP1193Provider): Promise<void> {
+  const chainId = numberToHex(chain.id);
+  try {
+    await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId }] });
+  } catch (error) {
+    const code = (error as { code?: number; data?: { originalError?: { code?: number } } }).code ?? 0;
+    const inner = (error as { data?: { originalError?: { code?: number } } }).data?.originalError?.code;
+    if (code === 4001) throw error; // the user said no
+    if (code !== 4902 && inner !== 4902 && !/unrecognized|not added|unknown chain/i.test((error as Error).message ?? "")) throw error;
+    await provider.request({
+      method: "wallet_addEthereumChain",
+      params: [{ chainId, chainName: CHAIN_DETAILS.chainName, rpcUrls: [RPC_URL], nativeCurrency: chain.nativeCurrency, ...(CHAIN_DETAILS.explorer && { blockExplorerUrls: [CHAIN_DETAILS.explorer] }) }],
+    });
+    await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId }] });
+  }
+}
