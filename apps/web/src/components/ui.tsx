@@ -33,8 +33,14 @@ export function External({ href, children, className }: { href?: string; childre
 }
 
 const short = (hex: string) => `${hex.slice(0, 6)}…${hex.slice(-4)}`;
-export function TxLink({ hash, children }: { hash: string; children?: ReactNode }) {
-  return <External href={txLink(hash)} className="num text-[13px]">{children ?? short(hash)}</External>;
+export function TxLink({ hash }: { hash: string }) {
+  const href = txLink(hash);
+  return (
+    <External href={href} className="whitespace-nowrap text-[13px]">
+      transaction <span className="num">{short(hash)}</span>
+      {href && <><span aria-hidden> ↗</span><span className="sr-only"> (opens the Aevum explorer)</span></>}
+    </External>
+  );
 }
 export function AddressLink({ address, full }: { address: string; full?: boolean }) {
   return (

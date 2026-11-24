@@ -272,7 +272,9 @@ Recorded in `docs/deployments.json`; forge's broadcast record is committed under
 
 **Results:** web 34 unit and 8 fork tests; SDK gains 3 history fork tests and a keystore test. Driven in Chrome with a scripted wallet on a fork at 1280px and 375px: wrong network (44001), add and switch, gasless and normal deposit, open, pay, refuse, queue, approve, reject, freeze, unfreeze, close, withdraw. From a connected wallet to an open envelope took 12 seconds with no human reading time. No page scrolls sideways at 375px.
 
-**Not yet done:** a real wallet extension, gasless deposit and live demo on Aevum, deployment, top-up submitted through the browser (its contract call is covered by SDK tests).
+**On Aevum (24 Nov):** the user ran the live demo from the local web app: envelope 7 (hijack, refused NotInScope, 0.05 returned) and envelope 8 (0.1 queued, approved in the page, paid, 0.02 returned), each with a new agent key. Envelope 8's four transactions were read back as successful.
+
+**Not yet done:** a real wallet extension, gasless deposit on Aevum, deployment, top-up submitted through the browser (its contract call is covered by SDK tests).
 
 ## Open items for the user
 
