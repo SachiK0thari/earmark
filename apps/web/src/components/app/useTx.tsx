@@ -1,9 +1,9 @@
 "use client";
 import { useCallback, useState } from "react";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
-import type { Abi, Hash, TransactionReceipt } from "viem";
-import { explain } from "@earmark/sdk/earmark";
+import { getAddress, isAddressEqual, type Abi, type Address, type EIP1193Provider, type Hash, type TransactionReceipt } from "viem";
 import { chain } from "@/lib/config";
+import { walletError } from "@/lib/wallet";
 import { Notice, TxLink } from "../ui";
 
 export type TxState =
@@ -23,16 +23,28 @@ export interface Call {
 /** One wallet action at a time: signing, submitted, seen in a block, or an error in one sentence. */
 export function useTx() {
   const [state, setState] = useState<TxState>({ step: "idle" });
-  const { address } = useAccount();
+  const { address, connector } = useAccount();
   const client = usePublicClient({ chainId: chain.id })!;
   const { data: wallet } = useWalletClient({ chainId: chain.id });
   const busy = state.step === "signing" || state.step === "submitted";
+
+  /**
+   * Before every request: a locked wallet, or one that has dropped this site, refuses to sign without showing
+   * anything. Asking for the account makes it open, and answers at once when nothing is wrong.
+   */
+  const authorise = useCallback(async () => {
+    if (!connector || !address) throw new Error("Connect your wallet first.");
+    const provider = (await connector.getProvider()) as EIP1193Provider;
+    const accounts = (await provider.request({ method: "eth_requestAccounts" })) as readonly Address[];
+    if (!accounts.some((a) => isAddressEqual(getAddress(a), address))) throw new Error(`Your wallet is offering another account. Switch it back to ${address.slice(0, 6)}…${address.slice(-4)}, or disconnect and connect again.`);
+  }, [connector, address]);
 
   /** Runs `work`, which reports its own hash. Returns undefined after showing what went wrong. */
   const run = useCallback(async <T,>(label: string, work: (submitted: (hash: Hash) => void) => Promise<{ hash: Hash; value: T }>): Promise<T | undefined> => {
     let hash: Hash | undefined;
     setState({ step: "signing", label });
     try {
+      await authorise();
       const done = await work((h) => {
         hash = h;
         setState({ step: "submitted", label, hash: h });
@@ -40,10 +52,10 @@ export function useTx() {
       setState({ step: "seen", label, hash: done.hash });
       return done.value;
     } catch (error) {
-      setState({ step: "failed", label, error: explain(error), ...(hash && { hash }) });
+      setState({ step: "failed", label, error: walletError(error), ...(hash && { hash }) });
       return undefined;
     }
-  }, []);
+  }, [authorise]);
 
   /** Waits for a transaction. A hash is never sent twice: if it is slow, the user is told where to look. */
   const confirm = useCallback(async (hash: Hash): Promise<TransactionReceipt> => {

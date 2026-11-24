@@ -1,7 +1,7 @@
 // The relayer behind gasless deposits. Rails and their order adapted from web/src/app/api/relay/route.ts in
 // qday-io/aevum-starter-kit @ e87bcff (MIT, PQA Labs).
-import { BaseError, encodeFunctionData, isAddress, isHex, recoverTypedDataAddress, isAddressEqual, size, type Address, type Hex, type LocalAccount, type PublicClient } from "viem";
-import { assertUsable, sendLegacy } from "@earmark/sdk/chain";
+import { encodeFunctionData, isAddress, isHex, recoverTypedDataAddress, isAddressEqual, size, type Address, type Hex, type LocalAccount, type PublicClient } from "viem";
+import { assertUsable, isViemError, sendLegacy } from "@earmark/sdk/chain";
 import { earmarkAbi, explain } from "@earmark/sdk/earmark";
 import { dailyCap, rateLimiter } from "@earmark/sdk/limits";
 import { formatTusd8, receiveAuthorizationTypedData, splitSignature } from "@earmark/sdk/tusd8";
@@ -81,7 +81,7 @@ export function createRelay(c: RelayConfig) {
       if (error instanceof Refused) return fail(error.message, error.status);
       c.onError?.(error);
       // Out of gas here means the relayer, not the owner.
-      if (error instanceof BaseError && /insufficient funds/i.test(error.message)) return fail("The relayer is out of gas. Use a normal deposit.", 503);
+      if (isViemError(error) && /insufficient funds/i.test(error.message)) return fail("The relayer is out of gas. Use a normal deposit.", 503);
       return fail(explain(error));
     }
   }

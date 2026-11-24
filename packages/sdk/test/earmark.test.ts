@@ -119,6 +119,26 @@ describe("enums and text", () => {
   ])("explains the token revert %s", (reason, text) => expect(explain(stringRevert(reason))).toMatch(text));
 });
 
+describe("errors from another copy of viem", () => {
+  // Same shape and names, different classes.
+  const foreign = (name: string, over: object = {}, cause?: unknown) => Object.assign(new Error("long text. Version: viem@x", { cause }), { name, shortMessage: "Short text.", ...over });
+  it.each<[unknown, RegExp]>([
+    [foreign("ContractFunctionExecutionError", {}, foreign("ContractFunctionRevertedError", { data: { errorName: "NotEnvelopeOwner" } })), /Only the envelope's owner/],
+    [foreign("X", {}, foreign("ContractFunctionRevertedError", { reason: "ERC20: transfer amount exceeds balance" })), /Not enough tUSD8/],
+    [foreign("TransactionExecutionError", {}, foreign("UserRejectedRequestError", { code: 4001 })), /You cancelled/],
+    [foreign("UnauthorizedProviderError", { code: 4100 }), /locked or no longer connected/],
+    [foreign("X", {}, { code: 4100 }), /locked/],
+    [foreign("X"), /^Short text\.$/],
+    [new Error("plain"), /^plain$/],
+    ["text", /Something went wrong/],
+  ])("are explained %#", (error, text) => expect(explain(error)).toMatch(text));
+  it("does not loop on a circular cause", () => {
+    const e = foreign("A");
+    e.cause = e;
+    expect(explain(e)).toBe("Short text.");
+  });
+});
+
 describe("deployments", () => {
   it("match docs/deployments.json", () => {
     const recorded = JSON.parse(readFileSync(new URL("../../../docs/deployments.json", import.meta.url), "utf8"));

@@ -1,9 +1,5 @@
 import {
   keccak256,
-  RpcRequestError,
-  TransactionNotFoundError,
-  TransactionReceiptNotFoundError,
-  BaseError,
   type Hash,
   type Hex,
   type LocalAccount,
@@ -11,6 +7,7 @@ import {
   type TransactionReceipt,
   type Address,
 } from "viem";
+import { findCause } from "./errors.ts";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -90,8 +87,8 @@ export async function sendLegacy({ client, account, to, data, value, gas, onHash
 
 /** True if the node has the transaction after all. Rethrows when the node definitely refused it. */
 async function acknowledged(client: PublicClient, hash: Hash, error: unknown): Promise<boolean> {
-  const rpc = error instanceof BaseError ? error.walk((e) => e instanceof RpcRequestError) : null;
-  if (rpc instanceof RpcRequestError) {
+  const rpc = findCause(error, "RpcRequestError");
+  if (rpc) {
     if (/already known|already exists|known transaction/i.test(rpc.details ?? "")) return true;
     if (await isKnown(client, hash).catch(() => false)) return true;
     throw error;
@@ -109,7 +106,7 @@ export async function isKnown(client: PublicClient, hash: Hash): Promise<boolean
     await client.getTransaction({ hash });
     return true;
   } catch (e) {
-    if (e instanceof TransactionNotFoundError) return false;
+    if (findCause(e, "TransactionNotFoundError")) return false;
     throw e;
   }
 }
@@ -119,7 +116,7 @@ export async function findReceipt(client: PublicClient, hash: Hash): Promise<Tra
   try {
     return await client.getTransactionReceipt({ hash });
   } catch (e) {
-    if (e instanceof TransactionReceiptNotFoundError) return undefined;
+    if (findCause(e, "TransactionReceiptNotFoundError")) return undefined;
     throw e;
   }
 }

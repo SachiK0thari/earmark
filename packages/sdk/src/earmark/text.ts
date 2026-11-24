@@ -1,4 +1,4 @@
-import { BaseError, ContractFunctionRevertedError, UserRejectedRequestError } from "viem";
+import { findCause, findCode, isViemError } from "../chain/index.ts";
 import { formatTusd8 } from "../tusd8/index.ts";
 
 // Order matches the enums in IEarmark.sol.
@@ -105,10 +105,11 @@ const TOKEN_TEXT: [RegExp, string][] = [
 
 /** Any wallet, RPC or revert error as one sentence a user can act on. */
 export function explain(error: unknown): string {
-  if (!(error instanceof BaseError)) return error instanceof Error ? error.message : "Something went wrong. Try again.";
-  if (error.walk((e) => e instanceof UserRejectedRequestError)) return "You cancelled the request in your wallet. Nothing was sent.";
-  const revert = error.walk((e) => e instanceof ContractFunctionRevertedError);
-  if (revert instanceof ContractFunctionRevertedError) {
+  if (findCode(error, 4001) || findCause(error, "UserRejectedRequestError")) return "You cancelled the request in your wallet. Nothing was sent.";
+  if (findCode(error, 4100)) return "Your wallet is locked or no longer connected to this site. Unlock it, reconnect, and try again. Nothing was sent.";
+  if (!isViemError(error)) return error instanceof Error ? error.message : "Something went wrong. Try again.";
+  const revert = findCause(error, "ContractFunctionRevertedError") as { data?: { errorName?: string }; reason?: string } | undefined;
+  if (revert) {
     const known = ERROR_TEXT[revert.data?.errorName ?? ""];
     if (known) return known;
     const reason = revert.reason ?? "";
