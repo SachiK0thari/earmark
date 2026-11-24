@@ -9,7 +9,7 @@ import { concat, isHex, keccak256, size, type Hex } from "viem";
 import { privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
 import { assertUsable, isLocalChain } from "../chain/index.ts";
 
-export type Role = "owner" | "agent" | "facilitator" | "relayer" | "deployer" | "merchant_payee";
+export type Role = "owner" | "agent" | "facilitator" | "relayer" | "deployer" | "merchant_payee" | "demo_owner";
 
 interface KeystoreV3 {
   version: number;
@@ -26,7 +26,14 @@ interface KeystoreV3 {
 
 /** Decrypts a Web3 Secret Storage v3 keystore (scrypt + AES-128-CTR, what `cast wallet import` writes). */
 export function decryptKeystore(json: string, password: string): Hex {
-  const { version, crypto: c } = JSON.parse(json) as KeystoreV3;
+  let parsed: KeystoreV3;
+  try {
+    parsed = JSON.parse(json) as KeystoreV3;
+  } catch {
+    // The parser's own message quotes its input.
+    throw new Error("The keystore is not valid JSON");
+  }
+  const { version, crypto: c } = parsed;
   if (version !== 3 || c?.kdf !== "scrypt" || c.cipher !== "aes-128-ctr") throw new Error("Unsupported keystore format");
   const { n, r, p, dklen, salt } = c.kdfparams;
   if (n > 2 ** 20 || dklen !== 32) throw new Error("Unsupported keystore parameters");
@@ -72,8 +79,19 @@ function keyFrom(raw: string, label: string): Hex {
   return key;
 }
 
+function readKeystore(name: string, prefix: string, dir = join(homedir(), ".foundry", "keystores")): string {
+  if (!/^[\w.-]+$/.test(name)) throw new Error(`${prefix}_ACCOUNT is not a keystore name`);
+  const path = join(dir, name);
+  try {
+    return readFileSync(path, "utf8");
+  } catch {
+    throw new Error(`No keystore at ${path}: run scripts/import-keys.sh or set ${prefix}_ACCOUNT`);
+  }
+}
+
 /**
- * The signer for a role: the keystore named by `<ROLE>_ACCOUNT`, or `<ROLE>_PRIVATE_KEY` on a local chain
+ * The signer for a role: the encrypted keystore in `<ROLE>_KEYSTORE` (its JSON, for hosts with secrets but no disk),
+ * or the one named by `<ROLE>_ACCOUNT`, or `<ROLE>_PRIVATE_KEY` on a local chain
  * (or with ALLOW_PLAINTEXT_KEYS=1, for CI). anvil's public keys are refused off local chains.
  */
 export async function loadSigner(role: Role, options: LoadSignerOptions): Promise<PrivateKeyAccount> {
@@ -82,21 +100,15 @@ export async function loadSigner(role: Role, options: LoadSignerOptions): Promis
   const local = isLocalChain(options.chainId);
   const plaintext = env[`${prefix}_PRIVATE_KEY`]?.trim();
   const name = env[`${prefix}_ACCOUNT`]?.trim();
+  const inline = env[`${prefix}_KEYSTORE`]?.trim() || undefined;
 
   let key: Hex;
   if (plaintext && (local || env.ALLOW_PLAINTEXT_KEYS === "1")) {
     key = keyFrom(plaintext, `${prefix}_PRIVATE_KEY`);
-  } else if (name) {
-    if (!/^[\w.-]+$/.test(name)) throw new Error(`${prefix}_ACCOUNT is not a keystore name`);
-    const path = join(options.keystoreDir ?? join(homedir(), ".foundry", "keystores"), name);
-    let json: string;
-    try {
-      json = readFileSync(path, "utf8");
-    } catch {
-      throw new Error(`No keystore at ${path}: run scripts/import-keys.sh or set ${prefix}_ACCOUNT`);
-    }
+  } else if (inline || name) {
+    const json = inline ?? readKeystore(name!, prefix, options.keystoreDir);
     const ask = options.password ?? (() => (cachedPassword ??= env.KEYSTORE_PASSWORD ? Promise.resolve(env.KEYSTORE_PASSWORD) : promptPassword("Keystore password: ")));
-    key = keyFrom(decryptKeystore(json, await ask()), name);
+    key = keyFrom(decryptKeystore(json, await ask()), `The ${role} keystore`);
   } else if (plaintext) {
     throw new Error(`${prefix}_PRIVATE_KEY is only accepted on a local fork. Import it into a keystore and set ${prefix}_ACCOUNT`);
   } else {

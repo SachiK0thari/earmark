@@ -43,6 +43,11 @@ describe("loadSigner", () => {
     const signer = await loadSigner("agent", { ...base, env: { AGENT_ACCOUNT: "k-agent" } });
     expect(signer.address).toBe(privateKeyToAccount(KEY).address);
   });
+  it("loads a keystore passed as a host secret, and never echoes a malformed one", async () => {
+    const signer = await loadSigner("demo_owner", { ...base, env: { DEMO_OWNER_KEYSTORE: encrypt(KEY, "pw"), DEMO_OWNER_ACCOUNT: "absent" } });
+    expect(signer.address).toBe(privateKeyToAccount(KEY).address);
+    await expect(loadSigner("demo_owner", { ...base, env: { DEMO_OWNER_KEYSTORE: KEY } })).rejects.toThrow(/^(The keystore is not valid JSON|Unsupported keystore format)$/);
+  });
   it("uses a plaintext key on a local chain only", async () => {
     const env = { OWNER_PRIVATE_KEY: KEY };
     expect((await loadSigner("owner", { ...base, env, chainId: 440050 })).address).toBe(privateKeyToAccount(KEY).address);

@@ -12,6 +12,7 @@
     "./earmark": "./src/earmark/index.ts",
     "./signer": "./src/signer/index.ts",
     "./x402-server": "./src/x402-server/index.ts",
+    "./limits": "./src/x402-server/limits.ts",
     "./x402-server/sqlite": "./src/x402-server/sqlite.ts",
     "./x402-client": "./src/x402-client/index.ts"
   },

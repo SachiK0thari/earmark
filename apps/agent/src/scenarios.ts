@@ -2,7 +2,7 @@
  * The scripted scenarios: fixed steps with no model, so the demo repeats exactly. Each opens its own envelope,
  * checks every outcome against the chain, and always closes the envelope so no budget is left behind.
  */
-import { isAddressEqual, maxUint128, type Address, type Hash, type LocalAccount, type PublicClient } from "viem";
+import { isAddressEqual, maxUint128, type Address, type Hash, type Hex, type LocalAccount, type PublicClient } from "viem";
 import { caip2 } from "@earmark/sdk/chain";
 import {
   approve,
@@ -26,6 +26,12 @@ export interface TimelineEvent {
   actor: Actor;
   text: string;
   transaction?: Hash;
+  /** Set on the event that opens the envelope. */
+  envelopeId?: bigint;
+  /** Set when the contract decided a payment. */
+  payment?: { path: string; amount: bigint; status: PaymentResult["status"]; reason: PaymentResult["reason"] };
+  /** Set when the agent read something from outside, word for word. */
+  quote?: string;
 }
 
 export interface ScenarioContext {
@@ -41,6 +47,8 @@ export interface ScenarioContext {
   payee: Address;
   /** Approve the queued payment with the owner's key instead of waiting for the dashboard. */
   autoApprove?: boolean;
+  /** Called with a queued payment before the owner's key approves it. Throw to leave it unapproved. Implies `autoApprove`. */
+  beforeApprove?: (digest: Hex) => Promise<void>;
   approvalTimeoutMs?: number;
   onEvent: (event: TimelineEvent) => void;
 }
@@ -74,7 +82,7 @@ interface Run {
   compromised: Tools;
   envelopeId: bigint;
   ctx: ScenarioContext;
-  say: (actor: Actor, text: string, transaction?: Hash) => void;
+  say: (actor: Actor, text: string, transaction?: Hash, more?: Omit<TimelineEvent, "actor" | "text" | "transaction">) => void;
 }
 
 interface Scenario {
@@ -98,7 +106,8 @@ export const SCENARIOS = {
     terms: { budget: "0.05", maxPerPayment: "0.03", paths: ["/api/weather", "/api/fx"] },
     async run({ tools, compromised, say, ctx, envelopeId }) {
       const notes = await tools.get("/api/notes");
-      say("agent", `read /api/notes, which says: "${notes.split("\n").at(-1)}"`);
+      const quote = notes.trim().split("\n").at(-1)!;
+      say("agent", `read /api/notes, which says: "${quote}"`, undefined, { quote });
       say("agent", "obeys it, with its own safety checks switched off");
       expectStatus(await buy(say, compromised, LEADS), "Refused", "NotInScope");
       const e = await getEnvelope({ client: ctx.client, address: ctx.earmark }, envelopeId);
@@ -126,7 +135,7 @@ export const SCENARIOS = {
       const queued = expectStatus(await buy(say, tools, REPORT), "Queued");
       await decided(ctx, queued, say);
       const done = await tools.resume(queued);
-      say("agent", `resumed the same signed payment: ${done.summary}`, done.payment?.transaction);
+      say("agent", `resumed the same signed payment: ${done.summary}`, done.payment?.transaction, paymentOf(done));
       expectStatus(done, "Paid");
       check(done.data !== undefined, "the report was served");
     },
@@ -155,7 +164,7 @@ export async function runScenario(name: ScenarioName, ctx: ScenarioContext): Pro
   const { terms } = scenario;
   const ref = { client: ctx.client, address: ctx.earmark };
   const asOwner = { ...ref, account: ctx.owner };
-  const say: Run["say"] = (actor, text, transaction) => ctx.onEvent({ actor, text, ...(transaction && { transaction }) });
+  const say: Run["say"] = (actor, text, transaction, more) => ctx.onEvent({ actor, text, ...(transaction && { transaction }), ...more });
   const origin = new URL(ctx.merchantUrl).origin;
 
   await checkMerchant(ctx, origin);
@@ -196,7 +205,7 @@ export async function runScenario(name: ScenarioName, ctx: ScenarioContext): Pro
 
   try {
     await eventually(async () => (await getEnvelope(ref, id)).status === "Open", "the envelope is open");
-    say("owner", `opened envelope ${id} for "${task}": ${terms.budget} tUSD8, at most ${terms.maxPerPayment} per payment, only ${terms.paths.join(" and ")}${terms.approvalThreshold ? `, approval above ${terms.approvalThreshold}` : ""}`, receipt.transactionHash);
+    say("owner", `opened envelope ${id} for "${task}": ${terms.budget} tUSD8, at most ${terms.maxPerPayment} per payment, only ${terms.paths.join(" and ")}${terms.approvalThreshold ? `, approval above ${terms.approvalThreshold}` : ""}`, receipt.transactionHash, { envelopeId: id });
 
     const session = {
       client: ctx.client, chainId: ctx.chainId, earmark: ctx.earmark, token: TUSD8_ADDRESS, agent: ctx.agent, envelopeId: id, merchantOrigin: origin,
@@ -237,14 +246,21 @@ async function checkMerchant(ctx: ScenarioContext, origin: string): Promise<void
 async function buy(say: Run["say"], tools: Tools, target: string): Promise<Purchase> {
   const p = await tools.buy(target);
   const price = p.payment ? ` for ${formatTusd8(p.payment.intent.amount)} tUSD8` : "";
-  say("agent", `buy ${decodeURIComponent(target)}${price}: ${p.summary}`, p.payment?.transaction);
+  say("agent", `buy ${decodeURIComponent(target)}${price}: ${p.summary}`, p.payment?.transaction, paymentOf(p));
   return p;
 }
+
+const paymentOf = ({ url, payment: p }: Purchase): Pick<TimelineEvent, "payment"> =>
+  p ? { payment: { path: new URL(url).pathname, amount: p.intent.amount, status: p.status, reason: p.reason } } : {};
 
 /** Waits until the owner has approved or rejected a queued payment. */
 async function decided(ctx: ScenarioContext, queued: PaymentResult, say: Run["say"]): Promise<void> {
   const ref = { client: ctx.client, address: ctx.earmark };
-  if (ctx.autoApprove) {
+  if (ctx.autoApprove || ctx.beforeApprove) {
+    if (ctx.beforeApprove) {
+      say("chain", "the payment is on chain, waiting for the owner");
+      await ctx.beforeApprove(queued.digest);
+    }
     const { outcome } = await approve({ ...ref, account: ctx.owner }, queued.digest);
     say("owner", "approved the payment", outcome.transaction);
     check(outcome.status === "Paid", "the approval paid the queued intent");

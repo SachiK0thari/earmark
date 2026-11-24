@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+/* Airmail stationery: cool paper, navy ink, and the red and blue edge of a par-avion envelope. */
+@theme {
+  --color-paper: #eef2f6;
+  --color-card: #ffffff;
+  --color-tint: #f6f8fb;
+  --color-ink: #13213c;
+  --color-soft: #4d5b73;
+  --color-line: #d3dbe6;
+  --color-rule: #e6ebf2;
+  --color-blue: #1c4fa0;
+  --color-blue-dark: #153c7c;
+  --color-blue-tint: #e6eefa;
+  --color-red: #b8112b;
+  --color-red-tint: #fbe9ec;
+  --color-green: #0c6b3b;
+  --color-green-tint: #e4f4ea;
+  --color-amber: #85540a;
+  --color-amber-tint: #fcf1dc;
+  --font-sans: var(--font-sans-face), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono-face), ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+:root { color-scheme: light; }
+html { scroll-behavior: smooth; }
+body { background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { text-wrap: balance; }
+:focus-visible { outline: 2px solid var(--color-blue); outline-offset: 2px; border-radius: 4px; }
+button:not(:disabled), [role="button"], summary { cursor: pointer; }
+
+@utility airmail {
+  background: repeating-linear-gradient(-45deg, var(--color-red) 0 14px, transparent 14px 28px, var(--color-blue) 28px 42px, transparent 42px 56px);
+}
+@utility num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+@utility link { color: var(--color-blue); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 3px; &:hover { text-decoration-color: currentColor; } }
+/* An ink stamp: what the contract decided. */
+@utility stamp {
+  display: inline-block; font-family: var(--font-mono); font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; line-height: 1;
+  border: 2px solid currentColor; border-radius: 5px; padding: 0.4em 0.55em; transform: rotate(-3deg); white-space: nowrap;
+}
+/* A postage stamp: perforated edge. */
+@utility postage {
+  --r: 4px; --g: 12px;
+  background: var(--color-card);
+  mask: radial-gradient(circle var(--r) at calc(var(--g) / 2) 0, #0000 98%, #000) 0 0 / var(--g) 51% repeat-x, radial-gradient(circle var(--r) at calc(var(--g) / 2) 100%, #0000 98%, #000) 0 100% / var(--g) 51% repeat-x;
+}
+
+@keyframes land { from { opacity: 0; transform: rotate(-3deg) scale(1.7); } to { opacity: 1; transform: rotate(-3deg) scale(1); } }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@utility animate-land { animation: land 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+@utility animate-rise { animation: rise 0.25s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

@@ -15,7 +15,7 @@ out/
 cache/
 contracts/broadcast/*/31337/
 contracts/broadcast/*/440050/
-.next/
+.next*/
 dist/
 coverage/
 apps/*/data/
@@ -29,3 +29,5 @@ guidelines.md
 reports/
 research_notes/
 *.recovery.lock
+*.tsbuildinfo
+next-env.d.ts
