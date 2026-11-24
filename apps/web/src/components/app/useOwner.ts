@@ -21,6 +21,7 @@ export function useOwner() {
   const { address, chainId, isConnected, status } = useAccount();
   const client = usePublicClient({ chainId: chain.id })!;
   const queries = useQueryClient();
+  // Only a page load restoring a wallet. "connecting" also means the user is being asked, when the connect card must stay.
   const query = useQuery({
     queryKey: ["owner", chain.id, address],
     enabled: Boolean(address),
@@ -40,5 +41,5 @@ export function useOwner() {
     },
   });
   const refresh = useCallback(() => queries.invalidateQueries({ queryKey: ["owner"] }), [queries]);
-  return { address, isConnected, connecting: status === "connecting" || status === "reconnecting", walletChainId: chainId, onChain: chainId === chain.id, state: query.data, failed: query.isError && !query.data, refresh };
+  return { address, isConnected, restoring: status === "reconnecting", walletChainId: chainId, onChain: chainId === chain.id, state: query.data, failed: query.isError && !query.data, refresh };
 }

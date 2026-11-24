@@ -4,12 +4,12 @@ import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { getAddress, isAddressEqual, type Abi, type Address, type EIP1193Provider, type Hash, type TransactionReceipt } from "viem";
 import { chain } from "@/lib/config";
 import { findCode } from "@earmark/sdk/chain";
-import { grantAccountOnChain, walletError } from "@/lib/wallet";
+import { ACCOUNT_REQUEST, grantAccountOnChain, walletError } from "@/lib/wallet";
 import { Notice, TxLink } from "../ui";
 
 export type TxState =
   | { step: "idle" }
-  | { step: "signing"; label: string }
+  | { step: "signing"; label: string; note?: string }
   | { step: "submitted"; label: string; hash: Hash }
   | { step: "seen"; label: string; hash: Hash }
   | { step: "failed"; label: string; error: string; hash?: Hash };
@@ -55,7 +55,9 @@ export function useTx() {
       const done = await attempt().catch(async (error: unknown) => {
         // 4100 means the wallet refused before signing anything, so asking again cannot send twice.
         if (hash || !findCode(error, 4100) || !connector) throw error;
+        setState({ step: "signing", label, note: ACCOUNT_REQUEST });
         await grantAccountOnChain((await connector.getProvider()) as EIP1193Provider);
+        setState({ step: "signing", label });
         return attempt();
       });
       setState({ step: "seen", label, hash: done.hash });
@@ -94,7 +96,7 @@ export function TxStatus({ state }: { state: TxState }) {
     case "idle":
       return null;
     case "signing":
-      return <Notice className="mt-4">{state.label}: confirm it in your wallet.</Notice>;
+      return <Notice className="mt-4">{state.note ? `${state.note} ${state.label} comes next.` : `${state.label}: confirm it in your wallet.`}</Notice>;
     case "submitted":
       return <Notice className="mt-4">{state.label}: submitted, waiting for a block. <TxLink hash={state.hash} /></Notice>;
     case "seen":

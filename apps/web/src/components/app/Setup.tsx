@@ -5,7 +5,7 @@ import { useAccount } from "wagmi";
 import { formatEther, type EIP1193Provider } from "viem";
 import { formatTusd8, TUSD8_ADDRESS, TUSD8_DECIMALS } from "@earmark/sdk/tusd8";
 import { chain, EARMARK } from "@/lib/config";
-import { CHAIN_DETAILS, networkLabel, switchToChain, walletError } from "@/lib/wallet";
+import { ACCOUNT_REQUEST, CHAIN_DETAILS, networkLabel, switchToChain, walletError } from "@/lib/wallet";
 import { AddressLink, Button, Card, cx, External, Notice } from "../ui";
 import { Account, ConnectWallet } from "./Connect";
 import type { useOwner } from "./useOwner";
@@ -14,11 +14,12 @@ type Owner = ReturnType<typeof useOwner>;
 export const isReady = (o: Owner) => Boolean(o.isConnected && o.onChain && o.state?.hasContract && o.state.gas > 0n && o.state.wallet + o.state.free > 0n);
 
 /** Five ticks from nothing to ready. It folds away once they are all there. */
-export function Setup({ owner }: { owner: Owner }) {
+export function Setup({ owner, hideWhenReady }: { owner: Owner; hideWhenReady?: boolean }) {
   const { connector } = useAccount();
   const [hasWallet, setHasWallet] = useState<boolean>();
   const [error, setError] = useState<string>();
   const [asking, setAsking] = useState(false);
+  const [askingAccount, setAskingAccount] = useState(false);
   const s = owner.state;
 
   useEffect(() => {
@@ -49,14 +50,17 @@ export function Setup({ owner }: { owner: Owner }) {
       setError(walletError(e));
     } finally {
       setAsking(false);
+      setAskingAccount(false);
     }
   };
   // A request answered in the wallet itself makes an old complaint stale.
   useEffect(() => setError(undefined), [owner.walletChainId]);
 
-  if (owner.connecting && !owner.isConnected) return <Card className="p-6 text-soft">Looking for your wallet…</Card>;
+  if (owner.restoring && !owner.isConnected) return <Card className="p-6 text-soft">Looking for your wallet…</Card>;
 
-  if (isReady(owner)) {
+  // The wallet is on the network before it has been asked for the account, so stay open until that is answered.
+  if (isReady(owner) && !askingAccount) {
+    if (hideWhenReady) return null;
     return (
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-[15px] text-soft">
@@ -101,12 +105,14 @@ export function Setup({ owner }: { owner: Owner }) {
                   <dt className="text-soft">Symbol</dt><dd>{CHAIN_DETAILS.symbol}</dd>
                   {CHAIN_DETAILS.explorer && <><dt className="text-soft">Explorer</dt><dd className="num break-all">{CHAIN_DETAILS.explorer}</dd></>}
                 </dl>
-                <p className="mt-2 text-[14px] text-soft">Check that your wallet shows these same values before you accept.</p>
-                <Button className="mt-3" disabled={asking} onClick={() => act(switchToChain)}>{asking ? "Confirm in your wallet…" : "Add and switch network"}</Button>
+                <p className="mt-2 text-[14px] text-soft">Your wallet may show only some of these. Check that what it shows is the same before you accept.</p>
+                <Button className="mt-3" disabled={asking} onClick={() => act((p) => switchToChain(p, () => setAskingAccount(true)))}>{asking ? "Confirm in your wallet…" : "Add and switch network"}</Button>
                 {error && <Notice tone="bad" className="mt-3">{error}</Notice>}
               </>
             )}
           </Step>
+
+          {askingAccount && <li><Notice>{ACCOUNT_REQUEST}</Notice></li>}
 
           <Step done={Boolean(s && s.gas > 0n)} current={owner.isConnected} title={`Some ${CHAIN_DETAILS.symbol} for gas`}>
             {s && (s.gas > 0n ? <p className="text-[15px] text-soft">You have <span className="num">{Number(formatEther(s.gas)).toFixed(4)}</span></p> : owner.address && <Faucets address={owner.address} />)}

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { UserRejectedRequestError } from "viem";
-import { grantAccountOnChain, walletError } from "../src/lib/wallet.ts";
+import { grantAccountOnChain, switchToChain, walletError } from "../src/lib/wallet.ts";
 
 it.each<[string, unknown, RegExp]>([
   ["a plain-object rejection", { code: 4001, message: "User rejected" }, /You cancelled/],
@@ -29,4 +29,24 @@ it("grants the account on our chain, and falls back for wallets that do not know
   asked.length = 0;
   await expect(grantAccountOnChain(wallet({ code: 4001 }))).rejects.toEqual({ code: 4001 });
   expect(asked).toHaveLength(1);
+});
+
+it.each<[string, boolean, boolean, string[], number]>([
+  ["asks for the account on a network it has just added", true, false, ["wallet_switchEthereumChain", "wallet_addEthereumChain", "wallet_switchEthereumChain", "wallet_requestPermissions"], 1],
+  ["carries on when that is refused: the first signature asks again", true, true, ["wallet_switchEthereumChain", "wallet_addEthereumChain", "wallet_switchEthereumChain", "wallet_requestPermissions"], 1],
+  ["asks for nothing more when the network was already there", false, false, ["wallet_switchEthereumChain"], 0],
+])("%s", async (_, missing, refuses, expected, told) => {
+  const asked: string[] = [];
+  let notices = 0;
+  const wallet = {
+    request: async ({ method }: { method: string }) => {
+      asked.push(method);
+      if (missing && asked.length === 1) throw { code: 4902 };
+      if (refuses && method === "wallet_requestPermissions") throw { code: 4001 };
+      return null;
+    },
+  } as never;
+  await switchToChain(wallet, () => void notices++);
+  expect(asked).toEqual(expected);
+  expect(notices).toBe(told);
 });

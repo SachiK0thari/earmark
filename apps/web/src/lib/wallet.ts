@@ -48,7 +48,11 @@ export const CHAIN_DETAILS = {
   explorer: chain.blockExplorers?.default.url,
 };
 
-export async function switchToChain(provider: EIP1193Provider): Promise<void> {
+/** Shown while the wallet asks a second time. Without it, the request looks like a repeat of the first. */
+export const ACCOUNT_REQUEST = `Your wallet is asking to connect again, this time for your account on ${CHAIN_DETAILS.chainName}. It cannot move funds.`;
+
+/** `onAccountRequest` is called just before the wallet is asked for the account on a network it has just added. */
+export async function switchToChain(provider: EIP1193Provider, onAccountRequest?: () => void): Promise<void> {
   const chainId = numberToHex(chain.id);
   try {
     await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId }] });
@@ -62,5 +66,8 @@ export async function switchToChain(provider: EIP1193Provider): Promise<void> {
       params: [{ chainId, chainName: CHAIN_DETAILS.chainName, rpcUrls: [RPC_URL], nativeCurrency: chain.nativeCurrency, ...(CHAIN_DETAILS.explorer && { blockExplorerUrls: [CHAIN_DETAILS.explorer] }) }],
     });
     await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId }] });
+    onAccountRequest?.();
+    // The network is ready either way: if this is refused, the first signature asks again (useTx).
+    await grantAccountOnChain(provider).catch((e: unknown) => console.warn("[wallet]", e));
   }
 }

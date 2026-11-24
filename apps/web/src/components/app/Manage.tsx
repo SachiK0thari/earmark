@@ -13,7 +13,7 @@ import { usd, type Statement as Data } from "@/lib/statement";
 import { Statement } from "../Statement";
 import { Button, ButtonLink, Card, Notice, Stamp, TxLink, type Outcome } from "../ui";
 import { AmountField, Freeze, parseAmount } from "./Money";
-import { Setup, isReady } from "./Setup";
+import { Setup } from "./Setup";
 import { useOwner } from "./useOwner";
 import { TxStatus, useTx } from "./useTx";
 
@@ -22,7 +22,7 @@ export function Manage({ initial }: { initial: Data }) {
   const isOwner = owner.address !== undefined && isAddressEqual(owner.address, initial.owner);
   return (
     <div className="flex flex-col gap-6">
-      {!isReady(owner) && <Setup owner={owner} />}
+      <Setup owner={owner} hideWhenReady />
       {owner.isConnected && !isOwner && (
         <Notice tone="warn">
           This envelope belongs to another address. You can read it, but only its owner can change it.
