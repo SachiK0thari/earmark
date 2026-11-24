@@ -18,7 +18,7 @@ export function statement(id: string): Promise<Statement | undefined> {
   const cache = singleton("statements", () => new Map<string, { until: number; value: Promise<Statement | undefined> }>());
   const hit = cache.get(id);
   if (hit && Date.now() < hit.until) return hit.value;
-  const entry = { until: Infinity, value: load(BigInt(id)) };
+  const entry = { until: Infinity, value: slot(() => load(BigInt(id))) };
   entry.value.then(
     (s) => (entry.until = Date.now() + (s && isSettled(s) ? 600_000 : FRESH_MS)),
     () => cache.delete(id),
@@ -27,6 +27,20 @@ export function statement(id: string): Promise<Statement | undefined> {
   cache.set(id, entry);
   if (cache.size > KEEP) cache.delete(cache.keys().next().value!);
   return entry.value;
+}
+
+/** At most three envelopes are read at once: the public RPC has an unpublished rate limit. */
+async function slot<T>(work: () => Promise<T>): Promise<T> {
+  const s = singleton("statementSlots", () => ({ free: 3, waiting: [] as (() => void)[] }));
+  if (s.free > 0) s.free--;
+  else await new Promise<void>((r) => s.waiting.push(r));
+  try {
+    return await work();
+  } finally {
+    const next = s.waiting.shift();
+    if (next) next();
+    else s.free++;
+  }
 }
 
 async function load(id: bigint): Promise<Statement | undefined> {
