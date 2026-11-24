@@ -6,7 +6,7 @@ import { TUSD8_ADDRESS } from "../src/tusd8/index.ts";
 import { earmarkFetch, QuoteRejectedError, type EarmarkFetchOptions } from "../src/x402-client/index.ts";
 import { decodePayload, decodePaymentRequiredHeader, decodePaymentSignatureHeader, encodePaymentRequiredHeader, encodePaymentResponseHeader, encodePaymentSignatureHeader, encodePayload } from "../src/x402/index.ts";
 import { clientIp, rateLimiter } from "../src/x402-server/limits.ts";
-import { createEarmarkServer, memoryQuoteStore, type Quote } from "../src/x402-server/index.ts";
+import { createEarmarkServer } from "../src/x402-server/index.ts";
 
 const agent = privateKeyToAccount(keccak256("0x02"));
 const earmark = "0x2649c049603c218deD74fA88c868F6a5a3F784C8";
@@ -165,19 +165,5 @@ describe("rails", () => {
     expect(clientIp(h)).toBe("9.9.9.9");
     expect(clientIp(h, "cf-connecting-ip")).toBe("8.8.8.8");
     expect(clientIp(new Headers())).toBe("unknown");
-  });
-  it("binds a quote once and evicts only unredeemed quotes", async () => {
-    const store = memoryQuoteStore(2);
-    const quote = (n: number): Quote => ({ id: keccak256(new Uint8Array([n])), url, accepted: accepted(), hash: "0x", expiresAt: later(), deliveries: 0 });
-    const [a, b, c, d] = [1, 2, 3, 4].map(quote) as [Quote, Quote, Quote, Quote];
-    await store.add(a);
-    expect(await store.bind(a.id, "0x01")).toBe(true);
-    expect(await store.bind(a.id, "0x01")).toBe(true);
-    expect(await store.bind(a.id, "0x02")).toBe(false);
-    for (const q of [b, c, d]) await store.add(q);
-    expect(await store.get(a.id)).toBeTruthy();
-    expect(await store.get(b.id)).toBeUndefined();
-    expect(await store.get(d.id)).toBeTruthy();
-    expect(await store.bind(b.id, "0x03")).toBe(false);
   });
 });

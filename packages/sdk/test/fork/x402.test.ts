@@ -2,13 +2,17 @@ import { encodeFunctionData } from "viem";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Hono } from "hono";
 import express from "express";
+import { mkdtempSync } from "node:fs";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { sendAndWait } from "../../src/chain/index.ts";
 import { approve, closeEnvelope, earmarkAbi, freeze, getReceipts, intentStatus, openEnvelope, reject, remaining, unfreeze } from "../../src/earmark/index.ts";
 import { tusd8Abi } from "../../src/tusd8/index.ts";
 import { decodePaymentRequiredHeader, decodePaymentResponseHeader, decodePayload, decodePaymentSignatureHeader, encodePaymentSignatureHeader, encodePayload } from "../../src/x402/index.ts";
 import { earmarkFetch, resumePayment, signQuote, type SignedPayment } from "../../src/x402-client/index.ts";
 import { createEarmarkServer, expressPaid, honoPaid } from "../../src/x402-server/index.ts";
+import { sqliteQuoteStore } from "../../src/x402-server/sqlite.ts";
 import { signIntent } from "../../src/earmark/index.ts";
 import { CHAIN_ID, EARMARK, fresh, ORIGIN, token, world, type World } from "./setup.ts";
 
@@ -288,6 +292,71 @@ describe("retries, idempotency and async failures", () => {
     const retry = await resumePayment(r.payment!, o);
     expect([retry.response!.status, await retry.response!.text()]).toEqual([200, "data"]);
     expect(await getReceipts(w.ref, e.id)).toHaveLength(1);
+  });
+
+  describe("with a SQLite store, across a restart", () => {
+    const path = () => join(mkdtempSync(join(tmpdir(), "earmark-restart-")), "quotes.db");
+    /** A merchant on `file`, as a new process would open it. */
+    const start = (file: string, over = {}) => {
+      const store = sqliteQuoteStore(file);
+      return { ...w.merchant({ store, ...over }), stop: () => store.close() };
+    };
+
+    it("serves a queued payment approved while the merchant was down", async () => {
+      const e = await w.envelope();
+      const file = path();
+      const first = start(file);
+      const queued = await earmarkFetch(`${ORIGIN}/api/report`, w.pay(e, first.fetch));
+      expect(queued.payment!.status).toBe("Queued");
+      first.stop();
+      await approve(w.asOwner, queued.payment!.digest);
+      const nonce = await w.sent(w.facilitator.address);
+      const second = start(file);
+      const done = await resumePayment(queued.payment!, w.pay(e, second.fetch));
+      expect([done.response!.status, done.payment!.status]).toEqual([200, "Paid"]);
+      expect(await w.sent(w.facilitator.address)).toBe(nonce);
+      second.stop();
+    });
+
+    it("finishes a settlement that was in flight, without sending it again", async () => {
+      const e = await w.envelope();
+      const file = path();
+      const first = start(file, { receiptTimeoutMs: 200 });
+      const o = w.pay(e, first.fetch, { retries: 0 });
+      const nonce = await w.sent(w.facilitator.address);
+      await w.rpc("evm_setAutomine", false);
+      let pending;
+      try {
+        pending = await earmarkFetch(`${ORIGIN}/api/weather`, o);
+        expect(pending.payment!.status).toBe("Pending");
+        first.stop();
+        const second = start(file);
+        expect((await resumePayment(pending.payment!, { ...o, fetch: second.fetch })).payment!.status).toBe("Pending");
+        second.stop();
+      } finally {
+        await w.rpc("evm_mine");
+        await w.rpc("evm_setAutomine", true);
+      }
+      const third = start(file);
+      const done = await resumePayment(pending.payment!, { ...o, fetch: third.fetch });
+      expect(done.response!.status).toBe(200);
+      expect(await w.sent(w.facilitator.address)).toBe(nonce + 1);
+      expect(await getReceipts(w.ref, e.id)).toHaveLength(1);
+      third.stop();
+    });
+
+    it("keeps the bound on redelivery and the one-payment rule", async () => {
+      const e = await w.envelope();
+      const file = path();
+      const first = start(file, { maxDeliveries: 1 });
+      const o = w.pay(e, first.fetch);
+      const p = await signed(`${ORIGIN}/api/weather`, o);
+      expect((await resumePayment(p, o)).response!.status).toBe(200);
+      first.stop();
+      const second = start(file, { maxDeliveries: 1 });
+      expect((await resumePayment(p, { ...o, fetch: second.fetch })).response!.status).toBe(402);
+      second.stop();
+    });
   });
 
   it("reports the truth from the chain when the merchant lost its records", async () => {

@@ -21,7 +21,8 @@ export interface Quote {
 
 /**
  * Where quotes live. The default is this process's memory, which a restart empties: a payment that was
- * queued or in flight then needs a store that survives (database, Redis). `bind` must be atomic.
+ * queued or in flight then needs a store that survives: `sqliteQuoteStore` from "@earmark/sdk/x402-server/sqlite",
+ * or your own database. `bind` must be atomic.
  */
 export interface QuoteStore {
   add(quote: Quote): Promise<void>;
@@ -31,10 +32,11 @@ export interface QuoteStore {
   update(id: Hex, patch: Partial<Pick<Quote, "pending" | "settlement" | "firstDeliveredAt" | "deliveries">>): Promise<void>;
 }
 
-const UNBOUND_GRACE_SECONDS = 600;
-const BOUND_TTL_SECONDS = 31 * 86_400; // longer than any envelope can stay open
+export const MAX_UNBOUND = 10_000;
+export const UNBOUND_GRACE_SECONDS = 600;
+export const BOUND_TTL_SECONDS = 31 * 86_400; // longer than any envelope can stay open
 
-export function memoryQuoteStore(maxUnbound = 10_000): QuoteStore {
+export function memoryQuoteStore(maxUnbound = MAX_UNBOUND): QuoteStore {
   const unbound = new Map<Hex, Quote>(); // insertion order, so the first is the oldest
   const bound = new Map<Hex, Quote>();
   const prune = () => {
