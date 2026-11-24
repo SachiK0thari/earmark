@@ -7,8 +7,8 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
+    "build": "next build && rm -rf .next/standalone/apps/web/data && cp -R .next/static .next/standalone/apps/web/.next/static",
+    "start": "node --disable-warning=ExperimentalWarning .next/standalone/apps/web/server.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --project unit",
     "test:fork": "vitest run --project fork"

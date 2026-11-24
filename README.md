@@ -36,6 +36,8 @@ pnpm agent list                   # the five scripted scenarios
 pnpm agent scenario all --fork    # all of them on a throwaway fork, merchant included: no keys, no funds
 pnpm merchant                     # the demo merchant on Aevum, http://localhost:4021
 pnpm agent scenario happy         # one scenario on Aevum, against that merchant (second terminal)
+pnpm web --fork                   # the web app on a throwaway fork, http://localhost:3000: no keys, no funds
+pnpm web                          # the web app on Aevum (with `pnpm merchant` in another terminal)
 pnpm recycle                      # sends the merchant's tUSD8 back to the owner
 ```
 

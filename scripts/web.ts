@@ -59,7 +59,8 @@ if (!args.includes("--start")) {
   mkdirSync(join(cwd, ".next"), { recursive: true });
   writeFileSync(marker, chainId);
 }
-const child = spawn("pnpm", ["exec", "next", args.includes("--start") ? "start" : "dev", "-p", port], { cwd, env, stdio: "inherit" });
+if (args.includes("--start")) Object.assign(env, { PORT: port, WEB_DB: env.WEB_DB || join(cwd, "data", "web-44005.db") });
+const child = spawn("pnpm", args.includes("--start") ? ["start"] : ["exec", "next", "dev", "-p", port], { cwd, env, stdio: "inherit" });
 child.on("exit", (code) => {
   stop();
   process.exit(code ?? 0);

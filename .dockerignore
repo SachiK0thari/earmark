@@ -1,0 +1,14 @@
+**
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!packages
+!apps
+!tools
+**/node_modules
+**/.next
+**/dist
+**/data
+**/test
+**/.env*
+**/*.tsbuildinfo

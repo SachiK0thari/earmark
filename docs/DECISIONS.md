@@ -256,6 +256,24 @@ Recorded in `docs/deployments.json`; forge's broadcast record is committed under
 
 **Known limits:** daily caps and rate limits still live in memory, so a restart resets them. One merchant process per facilitator key.
 
+## Phase 6: web app (24 Nov)
+
+`apps/web` (Next.js): landing page, public statements at `/e/<id>` with CSV and JSON export, live demo at `/demo`, owner's dashboard at `/app`, and the gasless deposit relayer at `/api/relay/deposit`. Run it with `pnpm web` or `pnpm web --fork`.
+
+**Choices and changes from the plan:**
+1. **Next.js 16.4.6, not the kit's 16.4.3.** 16.4.5 fixes published advisories, one of them for self-hosted apps. Same minor version.
+2. **No RainbowKit.** Its wallet bundle pulls in a Coinbase SDK whose optional `@x402/*` peers do not resolve next to ours, so the app would not build. wagmi's EIP-6963 discovery finds every browser wallet. The audit's remaining advisories are in wagmi's unused connectors and in a validator inside viem's types.
+3. **Statements need no indexer.** `envelopeHistory` in the SDK reads receipts from the contract and finds the other blocks (opened, topped up, queued, closed) by searching past state, which the public RPC serves. Top-ups are found because the budget only grows. Later scope edits are shown as the current scope, not as history.
+4. **"Final time" is an observation.** The chain does not record when the `finalized` tag passed a block, so exports give the time this server first saw it final, and say so.
+5. **The live demo uses a new agent key for every run,** kept in memory. A fixed agent address could be sent dust, which would fail the "agent holds nothing" check. The owner key is a separate role, `DEMO_OWNER_*`. One run at a time, 3 runs a minute and 20 a day per IP, and a daily spend limit (`DEMO_DAILY_TUSD8`).
+6. **"Play the agent" is new.** The dashboard can make an agent key in the browser (session storage only) and buy with it, so a first-time owner sees a payment and a refusal without running code. The app never asks for a key.
+7. **The relayer refuses deposits under 0.01 tUSD8,** because each one costs it gas, and counts a payer's allowance only after checking the signature.
+8. **Hosting: Railway for both apps** (user agreed 24 Nov), one instance each. `<ROLE>_KEYSTORE` carries an encrypted keystore as a host secret. Dockerfiles built and run locally against Aevum.
+
+**Results:** web 34 unit and 8 fork tests; SDK gains 3 history fork tests and a keystore test. Driven in Chrome with a scripted wallet on a fork at 1280px and 375px: wrong network (44001), add and switch, gasless and normal deposit, open, pay, refuse, queue, approve, reject, freeze, unfreeze, close, withdraw. From a connected wallet to an open envelope took 12 seconds with no human reading time. No page scrolls sideways at 375px.
+
+**Not yet done:** a real wallet extension, gasless deposit and live demo on Aevum, deployment, top-up submitted through the browser (its contract call is covered by SDK tests).
+
 ## Open items for the user
 
 - [x] Run `/faucet 0x067a8388c9db5F25B184350DC9B92832a947cA82` in QDay Discord `#faucet`.
@@ -267,7 +285,9 @@ Recorded in `docs/deployments.json`; forge's broadcast record is committed under
 - [x] Choose the track (23 Nov).
 - [x] Run `pnpm evidence` in a terminal, then commit `docs/deployments.json` and `README.md` (24 Nov).
 - [x] Model key for LLM mode: `OPENROUTER_API_KEY` is set (24 Nov).
-- [ ] In `.env`, set `AGENT_MODEL=deepseek/deepseek-v4.1-flash-1017`. A value with spaces is not a model id and stops Foundry reading the rest of the file.
+- [x] In `.env`, set `AGENT_MODEL=deepseek/deepseek-v4.1-flash-1017` (24 Nov).
 - [x] Run `pnpm merchant` and `pnpm agent scenario all --approve` on Aevum (24 Nov).
-- [ ] Choose hosting for the merchant and web app before Phase 6 ends.
+- [x] Choose hosting: Railway for both (24 Nov).
+- [ ] Try the web app on Aevum: `pnpm merchant` and `pnpm web`.
+- [ ] Before deploying: a small demo owner account, and more tQDAY for the facilitator.
 - [x] Send the relayer (`0xe678…ddB6`) some tQDAY before Phase 6 (0.05 on 24 Nov).

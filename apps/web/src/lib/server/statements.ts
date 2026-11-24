@@ -10,6 +10,8 @@ import { kv } from "./kv";
 import { singleton } from "./singleton";
 
 const FRESH_MS = 2_500;
+/** A closed envelope only waits for finality, which takes over an hour. */
+const CLOSED_MS = 30_000;
 const KEEP = 300;
 const MAX_RECEIPTS = 500n;
 
@@ -20,7 +22,7 @@ export function statement(id: string): Promise<Statement | undefined> {
   if (hit && Date.now() < hit.until) return hit.value;
   const entry = { until: Infinity, value: slot(() => load(BigInt(id))) };
   entry.value.then(
-    (s) => (entry.until = Date.now() + (s && isSettled(s) ? 600_000 : FRESH_MS)),
+    (s) => (entry.until = Date.now() + (s && isSettled(s) ? 600_000 : s?.status === "Closed" ? CLOSED_MS : FRESH_MS)),
     () => cache.delete(id),
   );
   cache.delete(id);
