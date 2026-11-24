@@ -13,6 +13,9 @@
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck && tsc --noEmit -p scripts",
     "test": "pnpm -r test",
+    "merchant": "tsx --disable-warning=ExperimentalWarning --env-file-if-exists=.env apps/merchant/src/main.ts",
+    "agent": "tsx --env-file-if-exists=.env apps/agent/src/cli.ts",
+    "recycle": "tsx --env-file-if-exists=.env scripts/recycle.ts",
     "evidence": "tsx --env-file-if-exists=.env scripts/evidence.ts",
     "check:shanghai": "node tools/check-shanghai.mjs contracts/out"
   },

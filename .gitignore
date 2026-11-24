@@ -18,6 +18,7 @@ contracts/broadcast/*/440050/
 .next/
 dist/
 coverage/
+apps/*/data/
 
 # reference documents
 *.pdf
