@@ -106,7 +106,7 @@ const TOKEN_TEXT: [RegExp, string][] = [
 /** Any wallet, RPC or revert error as one sentence a user can act on. */
 export function explain(error: unknown): string {
   if (findCode(error, 4001) || findCause(error, "UserRejectedRequestError")) return "You cancelled the request in your wallet. Nothing was sent.";
-  if (findCode(error, 4100)) return "Your wallet is locked or no longer connected to this site. Unlock it, reconnect, and try again. Nothing was sent.";
+  if (findCode(error, 4100)) return "Your wallet refused to let this site use this account. Unlock it, disconnect this site in the wallet, connect again and retry. Nothing was sent.";
   if (!isViemError(error)) return error instanceof Error ? error.message : "Something went wrong. Try again.";
   const revert = findCause(error, "ContractFunctionRevertedError") as { data?: { errorName?: string }; reason?: string } | undefined;
   if (revert) {

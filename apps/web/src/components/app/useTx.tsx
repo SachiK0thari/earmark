@@ -3,7 +3,8 @@ import { useCallback, useState } from "react";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { getAddress, isAddressEqual, type Abi, type Address, type EIP1193Provider, type Hash, type TransactionReceipt } from "viem";
 import { chain } from "@/lib/config";
-import { walletError } from "@/lib/wallet";
+import { findCode } from "@earmark/sdk/chain";
+import { grantAccountOnChain, walletError } from "@/lib/wallet";
 import { Notice, TxLink } from "../ui";
 
 export type TxState =
@@ -43,19 +44,28 @@ export function useTx() {
   const run = useCallback(async <T,>(label: string, work: (submitted: (hash: Hash) => void) => Promise<{ hash: Hash; value: T }>): Promise<T | undefined> => {
     let hash: Hash | undefined;
     setState({ step: "signing", label });
-    try {
+    const attempt = async () => {
       await authorise();
-      const done = await work((h) => {
+      return work((h) => {
         hash = h;
         setState({ step: "submitted", label, hash: h });
+      });
+    };
+    try {
+      const done = await attempt().catch(async (error: unknown) => {
+        // 4100 means the wallet refused before signing anything, so asking again cannot send twice.
+        if (hash || !findCode(error, 4100) || !connector) throw error;
+        await grantAccountOnChain((await connector.getProvider()) as EIP1193Provider);
+        return attempt();
       });
       setState({ step: "seen", label, hash: done.hash });
       return done.value;
     } catch (error) {
+      console.warn("[wallet]", error);
       setState({ step: "failed", label, error: walletError(error), ...(hash && { hash }) });
       return undefined;
     }
-  }, [authorise]);
+  }, [authorise, connector]);
 
   /** Waits for a transaction. A hash is never sent twice: if it is slow, the user is told where to look. */
   const confirm = useCallback(async (hash: Hash): Promise<TransactionReceipt> => {

@@ -1,5 +1,6 @@
 /** Adding and switching networks. Only wallets that are on the wrong chain need it. */
 import { numberToHex, type EIP1193Provider } from "viem";
+import { findCode } from "@earmark/sdk/chain";
 import { explain } from "@earmark/sdk/earmark";
 import { chain, RPC_URL } from "./config";
 
@@ -12,6 +13,23 @@ const OTHER_NETWORKS: Record<number, string> = {
   1: "Ethereum (1)",
 };
 export const networkLabel = (id: number) => OTHER_NETWORKS[id] ?? `chain ${id}`;
+
+/**
+ * Asks the wallet to allow this site's account on our chain. MetaMask keeps permissions per network, and a network
+ * added by a site can start with no accounts: the site then looks connected, yet every signature is refused with
+ * 4100 and nothing is shown (read in MetaMask 13.58.0). Granting the account together with the chain repairs that.
+ */
+export async function grantAccountOnChain(provider: EIP1193Provider): Promise<void> {
+  const request = (permissions: object) => provider.request({ method: "wallet_requestPermissions", params: [permissions] } as never);
+  const eth_accounts = {};
+  try {
+    await request({ eth_accounts, "endowment:permitted-chains": { caveats: [{ type: "restrictNetworkSwitching", value: [numberToHex(chain.id)] }] } });
+  } catch (error) {
+    if (findCode(error, 4001)) throw error;
+    // Wallets without per-network permissions do not know the second entry.
+    await request({ eth_accounts });
+  }
+}
 
 /** A wallet's own error. Wallets often reject with a plain object instead of an Error. */
 export function walletError(error: unknown): string {
