@@ -274,7 +274,11 @@ Recorded in `docs/deployments.json`; forge's broadcast record is committed under
 
 **On Aevum (24 Nov):** the user ran the live demo from the local web app: envelope 7 (hijack, refused NotInScope, 0.05 returned) and envelope 8 (0.1 queued, approved in the page, paid, 0.02 returned), each with a new agent key. Envelope 8's four transactions were read back as successful.
 
-**Not yet done:** a real wallet extension, gasless deposit on Aevum, deployment, top-up submitted through the browser (its contract call is covered by SDK tests).
+**Real MetaMask on Aevum (24 Nov):** the user's wallet `0x6416…84c1` deposited 0.2 tUSD8 gaslessly ([`0xabb5…c6ba`](https://explorer-test.qday.info/tx/0xabb59bb26079ffc877f5f46c2c588c4991d1ad24a6d0cb3ee2da09c8f3a8c6ba), sent and paid for by the relayer), opened envelope 9 (its only transaction), then played the agent: weather paid, leads refused NotInScope. Read back from the chain; the agent holds nothing.
+
+**Found by using a real wallet:** (1) MetaMask rejects with plain objects, and the app had several copies of viem, so `instanceof` checks missed wallet and revert errors. The SDK now matches errors by name and code. (2) MetaMask refused to sign with 4100 while showing the site as connected. Its code (13.58.0) keeps permissions per network and can add a network with no accounts, so the app asks for the account on chain 44005 and retries once; a 4100 comes before anything is signed. The user's retry worked after this change; whether it took that path was not recorded.
+
+**Not yet done:** deployment, top-up submitted through the browser (its contract call is covered by SDK tests).
 
 ## Open items for the user
 
