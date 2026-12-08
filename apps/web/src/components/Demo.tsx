@@ -71,7 +71,7 @@ export function Demo({ first, status: initial }: { first: DemoName; status: Demo
               setName(n);
               setError(undefined);
             }}
-            className={cx("rounded-lg border px-4 py-3 text-left font-semibold transition-colors disabled:opacity-60", n === name ? "border-blue bg-blue text-white" : "border-line bg-card hover:border-soft")}
+            className={cx("rounded-lg border px-4 py-3 text-left font-semibold transition-colors disabled:opacity-60", n === name ? "border-blue bg-blue text-on-accent" : "border-line bg-card hover:border-soft")}
           >
             {DEMOS[n].title}
           </button>

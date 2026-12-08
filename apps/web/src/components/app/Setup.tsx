@@ -148,7 +148,7 @@ export function Setup({ owner, hideWhenReady }: { owner: Owner; hideWhenReady?: 
 function Step({ done, current, title, children }: { done: boolean; current: boolean; title: string; children?: ReactNode }) {
   return (
     <li className={cx("grid grid-cols-[1.75rem_1fr] gap-x-3", !done && !current && "opacity-50")}>
-      <span className={cx("mt-0.5 grid size-6 place-items-center rounded-full text-[13px] font-bold", done ? "bg-green text-white" : "border-2 border-line")} aria-hidden>{done ? "✓" : ""}</span>
+      <span className={cx("mt-0.5 grid size-6 place-items-center rounded-full text-[13px] font-bold", done ? "bg-green text-on-accent" : "border-2 border-line")} aria-hidden>{done ? "✓" : ""}</span>
       <div className="min-w-0">
         <p className="font-semibold">
           {title} <span className="sr-only">{done ? "(done)" : "(to do)"}</span>

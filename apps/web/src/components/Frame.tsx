@@ -1,14 +1,15 @@
 import Link from "next/link";
 import { EARMARK, networkName, REPO_URL, chain } from "@/lib/config";
+import { ThemeToggle } from "./ThemeToggle";
 import { AddressLink, External } from "./ui";
 
 export function Mark() {
   return (
     <svg viewBox="0 0 32 24" className="h-6 w-8" aria-hidden>
-      <rect x="1" y="1" width="30" height="22" rx="3" fill="#fff" stroke="#13213c" strokeWidth="2" />
-      <path d="M2 3l14 10L30 3" fill="none" stroke="#13213c" strokeWidth="2" strokeLinejoin="round" />
-      <path d="M6 23l3-4M14 23l3-4M22 23l3-4" stroke="#b8112b" strokeWidth="2.4" />
-      <path d="M10 23l3-4M18 23l3-4M26 23l3-4" stroke="#1c4fa0" strokeWidth="2.4" />
+      <rect x="1" y="1" width="30" height="22" rx="3" className="fill-card stroke-ink" strokeWidth="2" />
+      <path d="M2 3l14 10L30 3" fill="none" className="stroke-ink" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M6 23l3-4M14 23l3-4M22 23l3-4" className="stroke-red" strokeWidth="2.4" />
+      <path d="M10 23l3-4M18 23l3-4M26 23l3-4" className="stroke-blue" strokeWidth="2.4" />
     </svg>
   );
 }
@@ -25,9 +26,12 @@ export function Header() {
           <Link href="/app" className="hover:text-blue">Your envelopes</Link>
           <Link href="/#recent" className="hover:text-blue">Statements</Link>
         </nav>
-        <span className="ml-auto rounded-full border border-line px-3 py-1 text-[13px] text-soft">
-          {networkName} <span className="num">{chain.id}</span>
-        </span>
+        <div className="ml-auto flex items-center gap-2">
+          <span className="rounded-full border border-line px-3 py-1 text-[13px] text-soft">
+            {networkName} <span className="num">{chain.id}</span>
+          </span>
+          <ThemeToggle />
+        </div>
       </div>
     </header>
   );

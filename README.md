@@ -164,7 +164,7 @@ sequenceDiagram
 | SDK | [packages/sdk](packages/sdk) | `@earmark/sdk`: `chain`, `tusd8`, `earmark`, `signer`, `x402-server`, `x402-client`. Each subpath works alone |
 | Merchant | [apps/merchant](apps/merchant) | Demo API priced in tUSD8, acting as its own facilitator |
 | Agent | [apps/agent](apps/agent) | Five scripted scenarios, each checked against the chain |
-| Web app | [apps/web](apps/web) | Landing page, live demo, owner dashboard, public statements, gasless deposit relayer |
+| Web app | [apps/web](apps/web) | Landing page, live demo, owner dashboard, public statements, gasless deposit relayer. Light and dark themes: follows the system setting, with a toggle in the header |
 | Scripts | [scripts](scripts) | `evidence`, `recycle`, `web`, `import-keys.sh` |
 
 The merchant's catalogue:

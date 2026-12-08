@@ -47,7 +47,7 @@ export function useStatement(initial: Data): [Data, () => void] {
 
 export function Envelope({ s }: { s: Data }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-line bg-card shadow-[0_1px_0_#fff_inset,0_8px_24px_-16px_rgb(19_33_60/0.35)]">
+    <section className="overflow-hidden rounded-xl border border-line bg-card shadow-[0_1px_0_rgb(255_255_255/0.06)_inset,0_8px_24px_-16px_rgb(19_33_60/0.35)]">
       <div className="airmail h-2.5" aria-hidden />
       <div className="relative grid gap-6 p-5 sm:grid-cols-[1fr_auto] sm:p-8">
         <div className="min-w-0">

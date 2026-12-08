@@ -18,11 +18,35 @@
   --color-green-tint: #e4f4ea;
   --color-amber: #85540a;
   --color-amber-tint: #fcf1dc;
+  --color-on-accent: #ffffff;
   --font-sans: var(--font-sans-face), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-mono-face), ui-monospace, "SF Mono", Menlo, monospace;
 }
 
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 :root { color-scheme: light; }
+/* Night airmail: the same envelope under a desk lamp. Accents lighten so they read on dark paper; text on them turns dark. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-paper: #0d1422;
+  --color-card: #151f33;
+  --color-tint: #1a253b;
+  --color-ink: #e4eaf3;
+  --color-soft: #9dabc1;
+  --color-line: #2d3b55;
+  --color-rule: #222f47;
+  --color-blue: #7ea6ec;
+  --color-blue-dark: #a3c0f2;
+  --color-blue-tint: #1b2c4b;
+  --color-red: #f27a8c;
+  --color-red-tint: #3b1b24;
+  --color-green: #62d398;
+  --color-green-tint: #13321f;
+  --color-amber: #e9b462;
+  --color-amber-tint: #382a12;
+  --color-on-accent: #0d1422;
+}
 html { scroll-behavior: smooth; }
 body { background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 h1, h2, h3 { text-wrap: balance; }
