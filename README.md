@@ -154,7 +154,7 @@ sequenceDiagram
     Me-->>Ag: 402, reason and tx hash
   else above the approval threshold
     Ea-->>Me: PaymentQueued, receipt stored
-    Me-->>Ag: 402 queued; the same signature is paid once the owner approves
+    Me-->>Ag: 402 queued, the same signature is paid once the owner approves
   end
 ```
 
