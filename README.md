@@ -2,7 +2,7 @@
 
 **Task budgets for agentic payments on QDay's Aevum testnet.** An owner sets tUSD8 aside for one task. The agent pays per request over x402, only inside that task's limits. Every attempt, paid or refused, leaves a receipt on chain, and the unspent budget returns when the task closes.
 
-- **Live demo, no wallet needed:** _link added when hosted_
+- **Live demo, no wallet needed:** [web-production-4c3d23af.up.railway.app/demo](https://web-production-4c3d23af.up.railway.app/demo) (the app: [web-production-4c3d23af.up.railway.app](https://web-production-4c3d23af.up.railway.app); the demo merchant: [merchant-production-44cce16e.up.railway.app/health](https://merchant-production-44cce16e.up.railway.app/health))
 - **Demo video (3 min):** _link added when recorded_
 - **Contract:** [`0x2649c049…F784C8`](https://explorer-test.qday.info/address/0x2649c049603c218deD74fA88c868F6a5a3F784C8) on Aevum testnet (chain 44005), **source verified on the explorer**
 
@@ -182,7 +182,7 @@ The merchant's catalogue:
 
 You need Node 22.13 or later, pnpm 10.8.1 and [Foundry](https://getfoundry.sh). Docker is optional.
 
-**1. Look without installing anything.** Open the live demo (link at the top) and press a button. It runs a real envelope on Aevum and links every transaction.
+**1. Look without installing anything.** Open the [live demo](https://web-production-4c3d23af.up.railway.app/demo) and press a button. It runs a real envelope on Aevum and links every transaction.
 
 **2. Run everything locally with no keys and no funds.** Each `--fork` command starts a throwaway fork of Aevum (chain id 440050) with its own merchant and test money. Nothing reaches the real chain.
 
