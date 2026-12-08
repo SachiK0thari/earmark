@@ -179,7 +179,10 @@ export async function runScenario(name: ScenarioName, ctx: ScenarioContext): Pro
   const free = await freeBalance(ref, ctx.owner.address);
   if (free < budget) {
     const r = await deposit(asOwner, TUSD8_ADDRESS, budget - free);
-    say("owner", `deposited ${formatTusd8(budget - free)} tUSD8`, r.transactionHash);
+    // Earlier envelopes return their change to the owner's free balance, so only the shortfall is deposited.
+    // Name the change too, or "deposited 0.1" followed by "opened envelope … 0.12" reads like a mistake.
+    const added = formatTusd8(budget - free);
+    say("owner", free > 0n ? `added ${added} tUSD8 to the ${formatTusd8(free)} left over from earlier tasks` : `deposited ${added} tUSD8`, r.transactionHash);
     await eventually(async () => (await freeBalance(ref, ctx.owner.address)) >= budget, "the deposit was credited");
   }
 

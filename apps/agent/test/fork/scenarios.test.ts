@@ -26,6 +26,11 @@ describe("scenarios", () => {
     expect((await getEnvelope(ref(), s.envelopeId)).status).toBe("Closed");
     for (const e of events.filter((e) => /^buy|opened|closed/.test(e.text))) expect(e.transaction).toMatch(/^0x[0-9a-f]{64}$/);
     expect(await ctx.client.getBalance({ address: ctx.agent.address })).toBe(0n);
+    // A top-up names the change it adds to, so it adds up to the envelope's budget.
+    for (const e of events.filter((e) => /^(deposited|added)/.test(e.text))) {
+      expect(e.text).toMatch(/^deposited [\d.]+ tUSD8$|^added [\d.]+ tUSD8 to the [\d.]+ left over from earlier tasks$/);
+      expect(e.transaction).toMatch(/^0x[0-9a-f]{64}$/);
+    }
   });
 
   it("approval waits for an owner who approves elsewhere", async () => {
