@@ -31,3 +31,7 @@ research_notes/
 *.recovery.lock
 *.tsbuildinfo
 next-env.d.ts
+docs/DEMO_SCRIPT.md
+
+# demo video captures (large, regenerable or kept outside git)
+tools/video/
