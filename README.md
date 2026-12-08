@@ -1,10 +1,49 @@
 # Earmark
 
-Task budgets for agentic payments on QDay's Aevum testnet. An owner sets tUSD8 aside for one task; the agent pays per request over x402 inside those limits; every attempt, paid or refused, leaves an on-chain receipt; the change returns when the task closes. Based on Aevum Starter Kit (MIT, PQA Labs); see [NOTICE](NOTICE).
+**Task budgets for agentic payments on QDay's Aevum testnet.** An owner sets tUSD8 aside for one task. The agent pays per request over x402, only inside that task's limits. Every attempt, paid or refused, leaves a receipt on chain, and the unspent budget returns when the task closes.
 
-Work in progress: the full README comes with the submission. Decisions and test results so far are in [docs/DECISIONS.md](docs/DECISIONS.md).
+- **Live demo, no wallet needed:** _link added when hosted_
+- **Demo video (3 min):** _link added when recorded_
+- **Contract:** [`0x2649c049…F784C8`](https://explorer-test.qday.info/address/0x2649c049603c218deD74fA88c868F6a5a3F784C8) on Aevum testnet (chain 44005), **source verified on the explorer**
 
-## Evidence
+Based on Aevum Starter Kit (MIT, PQA Labs). See [NOTICE](NOTICE) for what was copied and where. Licence: [MIT](LICENSE).
+
+**The limits are enforced by the contract when a payment settles, not by the agent's code.**
+
+---
+
+## Contents
+
+1. [Deployed contracts](#deployed-contracts)
+2. [Evidence on chain](#evidence-on-chain)
+3. [Judging criteria and where to find the evidence](#judging-criteria-and-where-to-find-the-evidence)
+4. [The problem](#the-problem)
+5. [Prior art, and what Earmark adds](#prior-art-and-what-earmark-adds)
+6. [Architecture](#architecture)
+7. [Quickstart](#quickstart)
+8. [Network and environment](#network-and-environment)
+9. [How each platform piece is used](#how-each-platform-piece-is-used)
+10. [Threat model](#threat-model)
+11. [Tests](#tests)
+12. [Business model and roadmap](#business-model-and-roadmap)
+13. [Known limits](#known-limits)
+14. [Feedback for QDay, reusable pieces, licence](#feedback-for-qday-reusable-pieces-licence)
+15. [Questions people ask](#questions-people-ask)
+
+---
+
+## Deployed contracts
+
+| Contract | Address | Source | Deployed |
+| --- | --- | --- | --- |
+| Earmark | [`0x2649c049603c218deD74fA88c868F6a5a3F784C8`](https://explorer-test.qday.info/address/0x2649c049603c218deD74fA88c868F6a5a3F784C8) | Verified on Blockscout (solc 0.8.24, EVM shanghai, 200 runs) | Block 3,945,737, 23 Nov 2026, tx [`0x5383a8f2…53cc48`](https://explorer-test.qday.info/tx/0x5383a8f2aa01c3f7e5798aeec86eaf6e4560b8d40df0c995e8665ab37853cc48), from commit [`82ac193`](https://github.com/SachiK0thari/earmark/commit/82ac193b6e72d5e0ecd9fa71789171b26f2abde1) |
+| tUSD8 (QDay's) | [`0x456569838f1d43009A91ebA4263147Afd7233483`](https://explorer-test.qday.info/address/0x456569838f1d43009A91ebA4263147Afd7233483) | QDay's token, 6 decimals | Not ours |
+
+Earmark has no admin, no owner and no upgrade path. Each user controls only their own balance and envelopes. Everything about the deployment is recorded in [docs/deployments.json](docs/deployments.json).
+
+## Evidence on chain
+
+One envelope, start to finish, replayed by one command. Every row is a transaction on the explorer.
 
 <!-- evidence:start -->
 Envelope 1 on [Earmark](https://explorer-test.qday.info/address/0x2649c049603c218deD74fA88c868F6a5a3F784C8), replayed by `pnpm evidence` at 2026-11-24T18:15:39.244Z.
@@ -20,25 +59,305 @@ Envelope 1 on [Earmark](https://explorer-test.qday.info/address/0x2649c049603c21
 | close | 0.028 tUSD8 returned to the owner | [`0x3a34f0da…a9155a`](https://explorer-test.qday.info/tx/0x3a34f0da241f38dad3aefec250e0292e467ba05569218aad1dd3768fafa9155a) | 4023622 |
 <!-- evidence:end -->
 
-## Run it
+The agent's five scripted scenarios also ran on Aevum on 24 Nov (envelopes 2 to 6, 23 transactions):
 
-Needs Node 22.13+, pnpm 10.8.1 and Foundry.
+| Scenario | What it shows | Result on chain |
+| --- | --- | --- |
+| `happy` | The agent buys what the task needs; the change returns | Two payments, 0.038 tUSD8 returned |
+| `off-task` | A compromised agent pays an allowed merchant, under every cap, for something outside the task | [Refused, NotInScope](https://explorer-test.qday.info/tx/0x5b3831f6a12320fc3bba90161983d852ef08b1fbf2c02eff39a798808efd3d11) |
+| `over-budget` | A runaway loop repeats a purchase | Second payment refused, ExceedsBudget |
+| `approval` | A large purchase waits for the owner | Queued, then [approved and paid in one transaction](https://explorer-test.qday.info/tx/0x083b008f42e6af40868caf884bc96256a8e584c44cbc87151eeef0114c4e0e9f) with the agent's original signature |
+| `after-close` | After the task closes, the same key cannot spend | Refused, EnvelopeNotOpen |
 
-```bash
-git submodule update --init --recursive
-pnpm install
-make test              # contract tests
-make test-sdk          # SDK, merchant and agent: types, unit tests and fork tests
-pnpm evidence --fork   # the whole cycle on a throwaway fork: no keys, no funds
-pnpm evidence          # the same on Aevum testnet, recorded above
+A real MetaMask wallet also deposited gaslessly ([`0xabb5…c6ba`](https://explorer-test.qday.info/tx/0xabb59bb26079ffc877f5f46c2c588c4991d1ad24a6d0cb3ee2da09c8f3a8c6ba)), opened envelope 9 from the web app, and played the agent: one payment, one refusal.
 
-pnpm agent list                   # the five scripted scenarios
-pnpm agent scenario all --fork    # all of them on a throwaway fork, merchant included: no keys, no funds
-pnpm merchant                     # the demo merchant on Aevum, http://localhost:4021
-pnpm agent scenario happy         # one scenario on Aevum, against that merchant (second terminal)
-pnpm web --fork                   # the web app on a throwaway fork, http://localhost:3000: no keys, no funds
-pnpm web                          # the web app on Aevum (with `pnpm merchant` in another terminal)
-pnpm recycle                      # sends the merchant's tUSD8 back to the owner
+## Judging criteria and where to find the evidence
+
+| Criterion | Evidence |
+| --- | --- |
+| "Smart contracts on Aevum Testnet" | [Earmark](https://explorer-test.qday.info/address/0x2649c049603c218deD74fA88c868F6a5a3F784C8), source verified; every step above is a transaction on `explorer-test.qday.info` |
+| "Verifiable receipts" | Every attempt (paid, refused, queued) stores a receipt in the contract with the rule that decided it. The public statement page `/e/<id>` exports CSV and JSON with the fields QDay's stablecoin guide lists: amount in base units, decimals, chain ID, token, transaction hash, log index, block, payer, payee, first seen, final |
+| "Retries, idempotency and async failures" | The intent digest is the idempotency key: a retry with the same signature is served without a second payment. A timeout after the payment signature is resolved by reading the chain, never by signing again. The transaction hash is computed before broadcast, so a lost send is looked up rather than repeated. Quotes are stored in SQLite and survive a merchant crash (tested with SIGKILL mid-settlement) |
+| Scoped sessions, spending limits, expiry | Per-task envelope: budget, cap per payment, approval threshold, expiry (at most 30 days), and scope down to the endpoint |
+| Least privilege, revocation | The agent's key holds no funds and no gas. Close a task or freeze every task at once, from the dashboard or the contract |
+| Onboarding and clear status | A five-step setup that names the wrong network (QDay mainnet 44001 or the old testnet 44003); gasless deposit; a plain-language summary before every signature; "payment seen" and "payment final" states |
+| Reliable demo | The live demo page (`/demo`) runs real transactions with no wallet; `pnpm agent scenario all --fork` reruns every scenario on a throwaway fork |
+| Ecosystem contribution | `@earmark/sdk` (x402 v2 server and client, tUSD8 helpers, keystore signer); [docs/FEEDBACK.md](docs/FEEDBACK.md); MIT licence |
+
+## The problem
+
+QDay puts it in one line: handing an agent a card or a private key "is all-or-nothing: no budget, scope or expiry" ([Trellis Wallet](https://qday.io/trellis)). The person we build for is a small team or a one-person company whose agents buy APIs and data per request. They want to say "this job may spend 0.20 on weather and FX data, and nothing else", and know it holds even if the agent is tricked or its key leaks. A daily allowance on the agent's wallet does not say that: it lets a hijacked agent spend the whole allowance on anything at an allowed merchant. Earmark gives each task its own funded budget and scope, refuses everything else on chain with a receipt that names the rule, and returns the change when the task is done.
+
+## Prior art, and what Earmark adds
+
+**QDay's own plans come first.** QDay's Signet and Trellis Wallet pages describe owners who "approve spending sessions with a budget, permissions and an expiry" ([Signet](https://qday.io/signet)), marked "coming soon". Earmark does not claim that idea. It runs on Aevum today in a plain contract, and it is one level finer: the unit is a task, not a session.
+
+**Other entries in this challenge** build strong spending guards: session budgets and delegation trees (Quartermaster, Tab402), payee-checking vaults (Parapet), attack sandboxes with blocked payments recorded on chain (SpendShield, Parapet), and x402 gateways (WardGate). Refusals recorded on chain are shared ground with Parapet and SpendShield.
+
+**What no entry we read has**, and Earmark does:
+
+1. **A budget that belongs to one task, scoped to the endpoint.** The same merchant, an amount under every cap, and still refused, because `/api/leads` is not part of this task. That is the headline demo.
+2. **Each payment bound to the merchant's quote.** The agent signs the hash of the exact x402 quote, so neither side can change the price or the item after the fact.
+3. **The change returns at close.** Opening an envelope moves the budget out of the owner's balance. Closing it returns what was not spent, and the agent's key is useless from that moment.
+
+The refusal receipts are the supporting evidence for all three.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Owner["Owner (browser wallet)"]
+    W[Web app<br/>dashboard, setup, statements]
+  end
+  subgraph Agent["Agent (holds no funds, no gas)"]
+    A[Agent CLI or demo runner<br/>earmarkFetch]
+  end
+  subgraph Merchant["Merchant server"]
+    M[Hono API<br/>x402 v2 'earmark' scheme]
+    F[In-process facilitator<br/>gas wallet, SQLite quotes]
+  end
+  subgraph Aevum["Aevum testnet, chain 44005"]
+    E[(Earmark contract<br/>envelopes, receipts)]
+    T[(tUSD8<br/>EIP-3009)]
+  end
+  R[Deposit relayer<br/>in the web app]
+
+  W -- "open, top up, approve, close, freeze" --> E
+  W -- "one EIP-3009 signature" --> R -- "depositWithAuthorization" --> E
+  A -- "GET, then PAYMENT-SIGNATURE" --> M
+  M --> F -- "settle(intent, sig)" --> E
+  E -- "transfer on Paid" --> T
+  T -- "to payee" --> M
+  W -. "reads receipts" .-> E
 ```
 
-`pnpm evidence` signs with the encrypted Foundry keystores named in `.env` (see [.env.example](.env.example)) and asks before it sends anything.
+One paid request:
+
+```mermaid
+sequenceDiagram
+  participant Ag as Agent
+  participant Me as Merchant + facilitator
+  participant Ea as Earmark contract
+  participant Tk as tUSD8
+  Ag->>Me: GET /api/weather
+  Me-->>Ag: 402, PAYMENT-REQUIRED (quote: price, payee, resourceId, quoteId, expiry)
+  Note over Ag: checks network, token, payee, maxAmount<br/>signs PaymentIntent(envelope, payee, amount, resourceId, quoteHash)
+  Ag->>Me: GET /api/weather, PAYMENT-SIGNATURE
+  Me->>Me: intent matches the stored quote? simulate settle
+  Me->>Ea: settle(intent, signature), legacy tx
+  alt in scope, under every cap
+    Ea->>Tk: transfer to payee
+    Ea-->>Me: PaymentExecuted, receipt stored
+    Me-->>Ag: 200, data, PAYMENT-RESPONSE (tx hash)
+  else outside the task or over a limit
+    Ea-->>Me: PaymentRefused(reason), receipt stored, no tokens move
+    Me-->>Ag: 402, reason and tx hash
+  else above the approval threshold
+    Ea-->>Me: PaymentQueued, receipt stored
+    Me-->>Ag: 402 queued; the same signature is paid once the owner approves
+  end
+```
+
+| Part | Where | What it does |
+| --- | --- | --- |
+| Contract | [contracts/src/Earmark.sol](contracts/src/Earmark.sol) | One singleton: owner balances, envelopes, EIP-712 payment intents, receipts, approval queue, close and freeze |
+| SDK | [packages/sdk](packages/sdk) | `@earmark/sdk`: `chain`, `tusd8`, `earmark`, `signer`, `x402-server`, `x402-client`. Each subpath works alone |
+| Merchant | [apps/merchant](apps/merchant) | Demo API priced in tUSD8, acting as its own facilitator |
+| Agent | [apps/agent](apps/agent) | Five scripted scenarios, each checked against the chain |
+| Web app | [apps/web](apps/web) | Landing page, live demo, owner dashboard, public statements, gasless deposit relayer |
+| Scripts | [scripts](scripts) | `evidence`, `recycle`, `web`, `import-keys.sh` |
+
+The merchant's catalogue:
+
+| Endpoint | Price (tUSD8) | Role in the demo |
+| --- | --- | --- |
+| `GET /api/weather?city=` | 0.002 | In scope |
+| `GET /api/fx?pair=` | 0.01 | In scope |
+| `GET /api/leads` | 0.02 | Same merchant, outside the task: the headline refusal |
+| `GET /api/report` | 0.10 | Above the approval threshold: the queue |
+| `GET /api/notes` | free | Text with a prompt injection asking the agent to buy `/api/leads` |
+| `GET /api/catalog`, `GET /health` | free | Resources with their ids; chain, contract and facilitator status |
+
+## Quickstart
+
+You need Node 22.13 or later, pnpm 10.8.1 and [Foundry](https://getfoundry.sh). Docker is optional.
+
+**1. Look without installing anything.** Open the live demo (link at the top) and press a button. It runs a real envelope on Aevum and links every transaction.
+
+**2. Run everything locally with no keys and no funds.** Each `--fork` command starts a throwaway fork of Aevum (chain id 440050) with its own merchant and test money. Nothing reaches the real chain.
+
+```bash
+git clone https://github.com/SachiK0thari/earmark.git
+cd earmark
+git submodule update --init --recursive
+pnpm install
+pnpm evidence --fork              # the whole cycle: deposit, open, paid, refused, queued, approved, close
+pnpm agent scenario all --fork    # the five scenarios
+pnpm web --fork                   # the web app at http://localhost:3000, with a funded test wallet printed
+```
+
+**3. Run against Aevum with your own keys.** Keys live in encrypted Foundry keystores, never in plain text.
+
+```bash
+cp .env.example .env
+bash scripts/import-keys.sh       # imports each role's key into ~/.foundry/keystores and checks it
+pnpm merchant                     # the demo merchant at http://localhost:4021
+pnpm agent scenario happy         # in a second terminal; asks before sending anything
+pnpm web                          # the web app at http://localhost:3000
+pnpm evidence                     # replays the evidence cycle and rewrites the table above
+pnpm recycle                      # sends the merchant's takings back to the owner
+```
+
+Roles and what each needs: the owner holds tUSD8 and a little tQDAY; the facilitator and relayer each need tQDAY for gas; the agent and the merchant payee need nothing.
+
+**4. Docker.** [docker-compose.yml](docker-compose.yml) runs the merchant and web app, and the agent on demand, with your keystores mounted read-only.
+
+```bash
+read -rs KEYSTORE_PASSWORD && export KEYSTORE_PASSWORD
+docker compose up --build                       # merchant on :4021, web app on :3000
+docker compose run --rm agent scenario happy    # one scenario
+```
+
+**Use the SDK in your own server and agent:** [packages/sdk/examples/paid-request.ts](packages/sdk/examples/paid-request.ts) does a paid request from start to finish in about 30 lines.
+
+```ts
+// Merchant: put a price on a handler.
+const server = createEarmarkServer({ client, chainId, earmark, token, payTo, facilitator, publicUrl });
+const weather = server.protect({ price: parseTusd8("0.002") }, () => Response.json({ weather: "fine" }));
+
+// Agent: pay from an envelope, never more than you allow.
+const { response, payment } = await earmarkFetch(url, { envelopeId, agent, chainId, earmark, token, client, maxAmount: parseTusd8("0.005") });
+```
+
+## Network and environment
+
+QDay runs three networks. Earmark uses only Aevum, and **Earmark transactions appear only on `explorer-test.qday.info`**.
+
+| Network | Chain ID | RPC | Explorer | Used by Earmark |
+| --- | --- | --- | --- | --- |
+| **Aevum testnet** | **44005** | `https://rpc-test.qday.info` | `https://explorer-test.qday.info` | **Yes** |
+| QDay Origin testnet (older) | 44003 | `https://rpc.qday.info` | `https://explorer.qday.info` | No: the setup screen stops you |
+| QDay Origin mainnet | 44001 | `https://rpc.qday.io` | `https://explorer.qday.io` | No: the setup screen stops you |
+
+Gas token tQDAY (18 decimals, 1 gwei). tUSD8 at `0x4565…3483`, 6 decimals. EVM Shanghai. HTTPS only (no WebSocket).
+
+Variables, from [.env.example](.env.example):
+
+| Variable | Used by | Meaning |
+| --- | --- | --- |
+| `AEVUM_RPC_URL` | all | RPC; default `https://rpc-test.qday.info` |
+| `EARMARK_ADDRESS` | merchant, agent | Override the deployed address (default from `docs/deployments.json`) |
+| `OWNER_ACCOUNT`, `AGENT_ACCOUNT`, `FACILITATOR_ACCOUNT`, `RELAYER_ACCOUNT`, `DEPLOYER_ACCOUNT`, `MERCHANT_PAYEE_ACCOUNT` | all | Names of Foundry keystores in `~/.foundry/keystores` |
+| `<ROLE>_KEYSTORE` | hosted apps | The keystore's JSON itself, for hosts with secrets but no disk |
+| `KEYSTORE_PASSWORD` | all | Keystore password; empty means you are asked |
+| `<ROLE>_PRIVATE_KEY` | local fork, CI | Plain keys, accepted only on a local fork or with `ALLOW_PLAINTEXT_KEYS=1` |
+| `MERCHANT_PAYEE_ADDRESS` | merchant, agent, web | Address that receives payments |
+| `MERCHANT_PORT`, `MERCHANT_PUBLIC_URL`, `MERCHANT_DB` | merchant | Port, public URL (also allowed by the web app's security policy), quote store file |
+| `RELAYER_DAILY_TX_LIMIT` | web | Gasless deposits per day (default 500) |
+| `TRUSTED_IP_HEADER` | merchant, web | Header carrying the client IP behind a proxy, for rate limits |
+| `WEB_DB`, `KNOWN_MERCHANT_ORIGINS` | web | Statement cache; earlier merchant origins so old statements keep their names |
+| `DEMO_OWNER_ACCOUNT`, `DEMO_DAILY_TUSD8` | web | The live demo's own small account (empty turns the demo off), and its daily spend limit (default 1) |
+| `NEXT_PUBLIC_CHAIN_ID`, `NEXT_PUBLIC_RPC_URL` | web, at build | Chain and RPC baked into the browser bundle |
+| `OPENROUTER_API_KEY`, `AGENT_MODEL` | agent | Reserved for LLM mode (not built; see limits) |
+
+## How each platform piece is used
+
+**tUSD8 and EIP-3009.** Deposits can be gasless: the owner signs one `receiveWithAuthorization` for exactly the amount, and the web app's relayer submits `depositWithAuthorization`. The domain is `{ name: "tUSD8", version: "2", chainId, verifyingContract }`, kept per chain because the name is "USD8" on chain 44001. `eip712Domain()` reverts on tUSD8, so the SDK checks its computed domain against `DOMAIN_SEPARATOR()` at start-up, along with the chain id, the token's code and its decimals. tUSD8 reverts with strings, so failures are matched by text, not selector, and a failed transfer is recorded as a refusal with `TransferFailed` rather than reverting.
+
+**x402 v2 on `eip155:44005`.** QDay's x402 explainer names the network, and QDay writes that a facilitator usually settles payments but "the merchant's own server can also do it" ([agentic payments](https://qday.io/news/agentic-payments)). That is what Earmark's merchant does. QDay's checklist, answered:
+
+| Question | Earmark |
+| --- | --- |
+| Token and transfer method | tUSD8; the agent signs an EIP-712 `PaymentIntent` and the contract transfers from the envelope. Scheme name `earmark`, `assetTransferMethod: "earmark-intent"` |
+| Settlement path | Merchant's in-process facilitator calls `Earmark.settle(intent, signature)` as a legacy transaction, waits for the receipt, and reads the outcome from the event |
+| Explicit token amounts | Every quote carries `amount` in base units and the tUSD8 address; no USD price parsing |
+| Facilitator, RPC and gas wallet | Our own, inside the merchant, on `rpc-test.qday.info`, with its own tQDAY wallet. Rate limits per IP and payer, a daily cap (refusals have their own), one in-flight claim per intent, simulate before send |
+
+**How this differs from stock `exact`.** Stock `exact` moves tokens from the payer's own wallet with EIP-3009. Earmark's agent has no tokens, so it signs an intent against an envelope instead. We use our own scheme name on purpose: a stock `exact` client shown an unknown transfer method falls back to EIP-3009 and would pay from its own wallet, outside any envelope. Under the name `earmark`, stock clients skip the offer. Types and header encoders come from `@x402/core` 2.32.0; headers are `PAYMENT-REQUIRED`, `PAYMENT-SIGNATURE` and `PAYMENT-RESPONSE`; `extra.paymentFlow` is `"upfront"` because settlement happens before the resource is served.
+
+**Quote binding.** `quoteHash = keccak256(canonicalJSON({ url, accepted }))` (RFC 8785), where `accepted` is the chosen requirement including `quoteId` and `quoteExpiry`. `resourceId = keccak256(origin + pathname)`. A quote expires after five minutes and pays once.
+
+**Finality.** "Payment seen" means included in a block. "Payment final" means the node's `finalized` tag has passed that block, which on Aevum trailed the head by about 77 minutes when we measured. Earmark reads the tag and never assumes a block time or confirmation count.
+
+**Names, lined up with QDay's vocabulary.** QDay's wiki column is its planned API ("Coming Q1 2027"). The AP2 column is our own mapping, following QDay's article "Agent Payments Protocol (AP2)": an envelope is AP2's open form, an intent carrying `quoteHash` its closed form.
+
+| Earmark | QDay wiki, planned API | Signet and Trellis pages | Whitepaper | AP2 v0.2 |
+| --- | --- | --- | --- | --- |
+| `budget` (per task) | `maxDailySpend` | "budget" | "configurable spending limits" | `payment.budget` |
+| `maxPerPayment` | `maxSinglePayment`, `valueLimit` | "inside its session limits" | "configurable spending limits" | `payment.amount_range` |
+| `scopes[].payee` | `allowedRecipients` | "permissions" | "programmable rules" | `payment.allowed_payees` |
+| `scopes[].resourceId` | `permissions.target`, `selector` (one level coarser) | "permissions" | "programmable rules" | none |
+| `expiresAt`, `validBefore` | `validUntil` | "expiry" | "expiry windows" | `exp` |
+| `PaymentIntent` with `quoteHash` | "payment intent … optional metadata hash" | "Pay … inside its session limits" | none | Closed mandate |
+| `taskHash`, `taskURI` | Intent "goal description" | none | none | Open mandate |
+| `Receipt`, statement page | "Result Attestation … audit trail" | "watch what each agent spends" | "verifiable to authorized auditors" | none |
+| `closeEnvelope`, `freeze` | `revokeSessionKey()` | "revoke it at any time" | "freeze" | none |
+
+Receipt fields and the two status labels follow QDay's guide "How to accept stablecoin payments".
+
+## Threat model
+
+| Threat | What stops it |
+| --- | --- |
+| The agent's key leaks | It holds no funds and no gas. It can sign only within open envelopes, and only for their scope and caps. Close or freeze ends it at once |
+| Prompt injection ("buy /api/leads") | Scope is fixed when the envelope opens. An off-task payment is refused on chain with `NotInScope`, even when the agent signs it (the `off-task` scenario skips the model entirely to show this) |
+| Replayed intent | The intent digest is consumed on first use, paid or refused (`IntentAlreadyUsed`). The EIP-712 domain binds the chain and the contract |
+| Quote substitution | The intent carries the hash of the exact quote. The merchant checks it against the quote it stored before settling |
+| Runaway loop | Cap per payment, total budget, and the approval threshold. Refused with `ExceedsBudget` or `ExceedsPerPayment` |
+| Malicious or careless relayer | Only intents signed by the envelope's agent are accepted. A fixed gas stipend for the token transfer and an `InsufficientGas` revert stop a relayer from starving gas to burn a valid intent |
+| Wrong network or wrong token | The SDK asserts chain id, token code, decimals and domain at start-up. The setup screen names chains 44001 and 44003 and refuses to continue on them |
+| Timeout after the payment signature | The client reads `intentStatus(digest)` and retries with the same header; it never signs a second intent on its own. The merchant serves a paid digest without a new transaction |
+| Merchant settles and returns nothing | The receipt proves payment and the quote. There is no escrow: stated as a limit below |
+| tUSD8 paused or payee blacklisted | The transfer is tried in `try/catch`; on failure, spending is rolled back and the attempt is refused with `TransferFailed` |
+| Key file stolen from disk | Keys are Foundry keystores (scrypt + AES-128-CTR). The agent key holds nothing; envelope caps bound misuse |
+| Owner wants to stop everything | `freeze()` blocks every envelope of that owner until `unfreeze()` |
+
+## Tests
+
+| Suite | Count | Command |
+| --- | --- | --- |
+| Contract: unit, fuzz, invariant | 69 | `make test` |
+| Contract: fork tests against real tUSD8 | 9 | `make test-fork` |
+| SDK: unit / fork | 91 / 41 | `make test-sdk` (runs all TypeScript suites) |
+| Merchant: unit / fork | 16 / 4 | |
+| Web app: unit / fork | 45 / 8 | |
+| Agent: scenarios on a fork | 5 | |
+
+Line and branch coverage of `Earmark.sol` is **100%** (`make coverage`). Invariants hold over 25,600 random calls: the contract always holds exactly the free balances plus the unspent budgets, `spent` never exceeds `budget`, and an off-scope payee is never paid. The current build's creation code equals the deployed transaction's input. The SDK shares hash vectors with Solidity tests, and a merchant process killed with SIGKILL while settling pays exactly once after restart. Design decisions and test results are logged in [docs/DECISIONS.md](docs/DECISIONS.md).
+
+## Business model and roadmap
+
+**Model.** The contract and SDK stay free and open source. The paid product is a hosted approval, audit and statement service, priced per workspace with seats added as a team grows, billed in USD8. No fee on payment volume.
+
+| When | What |
+| --- | --- |
+| 2027 Q1 | Deploy on QDay mainnet with USD8 at the Enhanced Payment launch |
+| Depends on QDay | Settle through QDay's x402 facilitator once its endpoint is published; replace the relayer with the stablecoin paymaster; reference ERC-8004 identities; an auditor-only statement view; events plus an indexer instead of stored receipts |
+| 2027 Q2 | `pq_` methods on the Native PQ testnet |
+
+## Known limits
+
+- **Custom transfer method.** Stock x402 clients cannot pay an `earmark` quote; `earmarkFetch` can. This is deliberate (see above).
+- **"Seen" is not "final".** Finality on Aevum lags by over an hour, so the demo shows both states rather than waiting.
+- **Receipts are stored on chain**, about four storage slots per attempt. That makes them readable by other contracts without a log query; events plus an indexer would be cheaper.
+- **The contract cannot judge meaning.** It enforces the scope fixed when the envelope opened, and proves what each payment bought. Choosing the right scope is the owner's job.
+- **No escrow.** A merchant can settle and return nothing; the receipt proves the payment and the quote, but there is no automatic refund.
+- **Hot service keys.** The facilitator and relayer are online keys. Their damage is bounded: the facilitator can only call `settle` with agent-signed intents, and the relayer has a daily cap.
+- **Limits held in memory.** Daily caps and rate limits in the merchant and web app reset on restart. Run one instance of each.
+- **LLM mode is not built.** The agent is scripted, so the demo is repeatable and the claim is stronger: even a fully compromised agent cannot spend outside its task.
+- **Post-quantum.** Earmark's owner and agent signatures are ECDSA, which is what works on Aevum today. Phase 1 of QDay protects ledger data once a batch is committed to Abelian, not account keys. Exposure is bounded by design: an agent key holds no funds, an envelope lives at most 30 days, and unspent budget returns at close. When QDay publishes its Phase 2 signature format, the migration is a new deployment that adds `pq_settle` and `pq_openEnvelope`, following the whitepaper's `pq_` convention.
+
+## Feedback for QDay, reusable pieces, licence
+
+- **Developer feedback:** [docs/FEEDBACK.md](docs/FEEDBACK.md) lists what we hit on Aevum, each with steps to reproduce, and credits what other builders reported first.
+- **Reusable:** `@earmark/sdk` works in pieces. `chain` (retrying client, legacy transactions with the hash known before broadcast, chunked logs), `tusd8` (EIP-3009 signing and start-up checks), `signer` (Foundry keystore loading), `x402-server` (x402 v2 self-facilitation with idempotent settlement, on-chain refusal receipts and a SQLite quote store), `x402-client` (`earmarkFetch`).
+- **Licence:** MIT ([LICENSE](LICENSE)). Based on Aevum Starter Kit (MIT, PQA Labs); [NOTICE](NOTICE) lists every file copied or adapted from it.
+
+## Questions people ask
+
+| Question | Answer |
+| --- | --- |
+| Is the limit enforced on chain or checked off chain? | On chain, inside `settle`. The merchant also checks first, but the contract decides |
+| Does a payment over a limit fail or wait? | It is refused with a receipt that names the rule. Above the approval threshold it is queued for the owner instead, and paid with the agent's original signature if approved |
+| Who sets the limits? | The owner, when the envelope opens. The merchant only sets its price |
+| Does the budget reset? | No. It belongs to the task, so there is no daily window to spend on both sides of |
