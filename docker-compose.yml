@@ -1,0 +1,71 @@
+# Earmark on Aevum testnet: the demo merchant, the web app and the scripted agent.
+#
+#   read -rs KEYSTORE_PASSWORD && export KEYSTORE_PASSWORD   # the password of your Foundry keystores
+#   docker compose up --build                                # merchant on :4021, web app on :3000
+#   docker compose run --rm agent scenario happy             # one scenario (asks before sending)
+#
+# Keys come from your encrypted Foundry keystores (~/.foundry/keystores, mounted read-only), named in .env
+# exactly as for `pnpm merchant` and `pnpm web`. Nothing secret is baked into an image.
+#
+# The web app and the agent share the merchant's network, so http://localhost:4021 means the same merchant
+# to your browser, to the web server and to the agent.
+
+x-common: &common
+  env_file:
+    - path: .env
+      required: false
+
+services:
+  merchant:
+    <<: *common
+    build: { context: ., dockerfile: apps/merchant/Dockerfile }
+    environment:
+      PORT: "4021"
+      MERCHANT_PUBLIC_URL: http://localhost:4021
+      MERCHANT_DB: /data/quotes.db
+      KEYSTORE_PASSWORD: ${KEYSTORE_PASSWORD:-}
+    volumes:
+      - ${HOME}/.foundry/keystores:/home/node/.foundry/keystores:ro
+      - merchant-data:/data
+    ports:
+      - "4021:4021"
+      - "3000:3000" # the web app's port, published here because it shares this network
+    restart: unless-stopped
+
+  web:
+    <<: *common
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        MERCHANT_PUBLIC_URL: http://localhost:4021
+    network_mode: service:merchant
+    depends_on: [merchant]
+    environment:
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+      MERCHANT_PUBLIC_URL: http://localhost:4021
+      WEB_DB: /data/web.db
+      KEYSTORE_PASSWORD: ${KEYSTORE_PASSWORD:-}
+      # The live demo spends from this account. Empty switches the demo off; `pnpm web` uses OWNER_ACCOUNT.
+      DEMO_OWNER_ACCOUNT: ${DEMO_OWNER_ACCOUNT:-}
+    volumes:
+      - ${HOME}/.foundry/keystores:/home/node/.foundry/keystores:ro
+      - web-data:/data
+    restart: unless-stopped
+
+  agent:
+    <<: *common
+    build: { context: ., dockerfile: apps/agent/Dockerfile }
+    network_mode: service:merchant
+    depends_on: [merchant]
+    environment:
+      MERCHANT_PUBLIC_URL: http://localhost:4021
+      KEYSTORE_PASSWORD: ${KEYSTORE_PASSWORD:-}
+    volumes:
+      - ${HOME}/.foundry/keystores:/home/node/.foundry/keystores:ro
+    profiles: [agent] # not started by `up`; run it with `docker compose run --rm agent ...`
+
+volumes:
+  merchant-data:
+  web-data:
