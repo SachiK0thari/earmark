@@ -280,6 +280,13 @@ Recorded in `docs/deployments.json`; forge's broadcast record is committed under
 
 **Not yet done:** deployment, top-up submitted through the browser (its contract call is covered by SDK tests).
 
+## Phase 7: packaging (8 Dec)
+
+- Added `LICENSE` (MIT), the full README, `docs/FEEDBACK.md`, `docker-compose.yml` with `apps/agent/Dockerfile`, and a line on the setup screen that the Discord faucet has been reported empty since 3 Dec.
+- **Compose:** the web app and agent share the merchant's network (`network_mode: service:merchant`), so `http://localhost:4021` is the same merchant for the browser, the web server and the agent. Keystores are mounted read-only from `~/.foundry/keystores`; `KEYSTORE_PASSWORD` comes from the shell. Checked with throwaway keys: the merchant connects to Aevum and answers 402 with a quote, every web route answers 200, the web server reads the merchant's catalogue, and `docker compose run --rm agent list` works. The real keystores are readable by the container's `node` user.
+- **Tests on 8 Dec:** contract 69 unit, fuzz and invariant tests pass; SDK 91, merchant 16 and web 45 unit tests pass. Fork suites not rerun.
+- **Feedback items reproduced on 8 Dec**, changing the plan in three places: the "on its way" line is only in the kit's `web/src/app/docs/page.tsx` (line 99), not its README, so the docs pull request touches one file; the wiki's contracts page is a "page not found" served with HTTP 200, not a 404; and [PR #7](https://github.com/qday-io/aevum-starter-kit/pull/7) (astrorehan, 30 Nov) already fixes the "verification isn't working" lines, so we will not open the second pull request. The web faucet's tQDAY contract was refilled with 10,000 tQDAY on 7 Dec.
+
 ## Open items for the user
 
 - [x] Run `/faucet 0x067a8388c9db5F25B184350DC9B92832a947cA82` in QDay Discord `#faucet`.
@@ -296,4 +303,7 @@ Recorded in `docs/deployments.json`; forge's broadcast record is committed under
 - [x] Choose hosting: Railway for both (24 Nov).
 - [ ] Try the web app on Aevum: `pnpm merchant` and `pnpm web`.
 - [ ] Before deploying: a small demo owner account, and more tQDAY for the facilitator.
+- [ ] Make the GitHub repo public (404 logged out on 8 Dec).
+- [ ] Deploy the merchant and web app to Railway, then put the live URL at the top of the README.
+- [ ] Create the BUIDL on DoraHacks.
 - [x] Send the relayer (`0xe678…ddB6`) some tQDAY before Phase 6 (0.05 on 24 Nov).
