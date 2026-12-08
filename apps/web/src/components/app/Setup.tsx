@@ -167,6 +167,7 @@ function Faucets({ address }: { address: string }) {
       <p>
         <strong>QDay Discord, #faucet:</strong> 1 tQDAY and 5 tUSD8, once per account. You need to be a verified member of <External href="https://discord.gg/bYPhjmrSfK">the server</External>.
       </p>
+      <p className="mt-1 text-[14px] text-soft">Builders have reported this faucet empty since 3 Dec. If it does not pay, try the web faucet below, or watch the <Link className="link" href="/demo">live demo</Link>, which needs no tokens.</p>
       <p className="mt-2 flex flex-wrap items-center gap-2">
         <code className="num break-all rounded bg-card px-2 py-1 text-[13px]">{command}</code>
         <Button
