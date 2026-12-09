@@ -70,4 +70,4 @@ Based on the Aevum Starter Kit (MIT, PQA Labs).
 - [x] Live demo link filled in
 - [x] Video link filled in, here and in the README (still to do: the BUIDL)
 - [x] `pnpm evidence`: not re-run (9 Dec). The 24 Nov evidence is permanent and verified, and the video shows that table
-- [ ] Repo opens in a logged-out browser
+- [x] Repo opens in a logged-out browser (checked 9 Dec, after the push)
