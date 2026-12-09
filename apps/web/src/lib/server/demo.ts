@@ -11,6 +11,7 @@ import type { DemoName, DemoRun, DemoStatus } from "../demo";
 import { catalog } from "./catalog";
 import { client, ref } from "./chain";
 import { singleton } from "./singleton";
+import { statement } from "./statements";
 
 /** Runs the scripted scenarios for visitors, with real transactions from a small demo account. One at a time. */
 const KEEP_RUNS = 40;
@@ -121,6 +122,8 @@ async function play(run: DemoRun): Promise<void> {
     today().spent += result.spent;
     run.totals = { setAside: result.setAside.toString(), spent: result.spent.toString(), refused: result.refused.toString(), returned: result.returned.toString() };
     run.state = "done";
+    // Read the new envelope now, so the home page's list and the statement link do not have to.
+    void statement(result.envelopeId.toString()).catch(() => {});
   } catch (error) {
     console.error(`[demo ${run.name}]`, error instanceof Error ? error.message.split("\n")[0] : error);
     run.error = error instanceof NotApproved ? error.message : `The run stopped: ${explain(error).split("\n")[0]}`;

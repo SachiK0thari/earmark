@@ -15,20 +15,43 @@ const CLOSED_MS = 30_000;
 const KEEP = 300;
 const MAX_RECEIPTS = 500n;
 
-/** An envelope's statement, or undefined if there is no such envelope. Concurrent readers share one read of the chain. */
-export function statement(id: string): Promise<Statement | undefined> {
-  const cache = singleton("statements", () => new Map<string, { until: number; value: Promise<Statement | undefined> }>());
-  const hit = cache.get(id);
-  if (hit && Date.now() < hit.until) return hit.value;
-  const entry = { until: Infinity, value: slot(() => load(BigInt(id))) };
-  entry.value.then(
-    (s) => (entry.until = Date.now() + (s && isSettled(s) ? 600_000 : s?.status === "Closed" ? CLOSED_MS : FRESH_MS)),
-    () => cache.delete(id),
-  );
-  cache.delete(id);
-  cache.set(id, entry);
-  if (cache.size > KEEP) cache.delete(cache.keys().next().value!);
-  return entry.value;
+interface Entry {
+  /** Fresh until then. Infinity while a read is in flight. */
+  until: number;
+  value: Promise<Statement | undefined>;
+  /** The last statement read, kept while a newer one is read. */
+  last?: { statement: Statement | undefined };
+}
+
+/**
+ * An envelope's statement, or undefined if there is no such envelope. Concurrent readers share one read of the chain.
+ * With `stale`, a statement read before is returned at once while a newer one is read in the background: for lists,
+ * where a recent envelope that is waiting for finality would otherwise be read again, and waited for, every 30 s.
+ */
+export function statement(id: string, { stale = false }: { stale?: boolean } = {}): Promise<Statement | undefined> {
+  const cache = singleton("statements", () => new Map<string, Entry>());
+  let entry = cache.get(id);
+  if (!entry || Date.now() >= entry.until) {
+    const last = entry?.last;
+    const next: Entry = { until: Infinity, value: slot(() => load(BigInt(id))), ...(last && { last }) };
+    next.value.then(
+      (s) => {
+        next.last = { statement: s };
+        next.until = Date.now() + (s && isSettled(s) ? 600_000 : s?.status === "Closed" ? CLOSED_MS : FRESH_MS);
+      },
+      () => {
+        // A failed read is tried again by the next caller; a list keeps showing the last statement meanwhile.
+        if (cache.get(id) !== next) return;
+        if (last) cache.set(id, { until: 0, value: Promise.resolve(last.statement), last });
+        else cache.delete(id);
+      },
+    );
+    cache.delete(id);
+    cache.set(id, next);
+    if (cache.size > KEEP) cache.delete(cache.keys().next().value!);
+    entry = next;
+  }
+  return stale && entry.until === Infinity && entry.last ? Promise.resolve(entry.last.statement) : entry.value;
 }
 
 /** At most three envelopes are read at once: the public RPC has an unpublished rate limit. */
@@ -51,8 +74,10 @@ async function load(id: bigint): Promise<Statement | undefined> {
   // Anyone can open an envelope and fill it with refusals, so a page's work is bounded.
   const count = await c.readContract({ address: EARMARK, abi: earmarkAbi, functionName: "receiptCount", args: [id] });
   if (count > MAX_RECEIPTS) throw new Error(`Envelope ${id} has ${count} receipts, more than a page can show`);
+  // Envelope ids are given out in order, so this one was opened no earlier than the one before it.
+  const before = id > 1n ? store.get(`block:${id - 1n}:opened`) : undefined;
   const h = await envelopeHistory(ref(), id, {
-    fromBlock: DEPLOY_BLOCK,
+    fromBlock: before === undefined ? DEPLOY_BLOCK : BigInt(before),
     cache: {
       get: (key) => {
         const v = store.get(`block:${id}:${key}`);

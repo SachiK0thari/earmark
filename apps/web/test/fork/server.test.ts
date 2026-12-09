@@ -46,6 +46,32 @@ describe("statements", () => {
     }
     expect(JSON.parse(JSON.stringify(s))).toEqual(s);
   });
+  it("finds the next envelope from where the one before it opened", async () => {
+    const one = await runScenario("happy", w.ctx);
+    const two = await runScenario("happy", w.ctx);
+    const first = (await statements.statement(one.envelopeId.toString()))!;
+    const second = (await statements.statement(two.envelopeId.toString()))!;
+    expect(BigInt(second.opened.block)).toBeGreaterThan(BigInt(first.opened.block));
+    const receipt = await w.ctx.client.getTransactionReceipt({ hash: second.opened.transaction });
+    expect(receipt.blockNumber.toString()).toBe(second.opened.block);
+    expect(second.totals).toMatchObject({ setAside: "50000", spent: "12000", returned: "38000" });
+  });
+  it("lets a list show the last statement while a newer one is read", async () => {
+    const { envelopeId } = await runScenario("off-task", w.ctx);
+    const id = envelopeId.toString();
+    const first = await statements.statement(id);
+    const real = Date.now.bind(Date);
+    const later = vi.spyOn(Date, "now").mockImplementation(() => real() + 3_600_000); // past every freshness window
+    try {
+      const t = real();
+      const shown = await statements.statement(id, { stale: true });
+      expect(real() - t).toBeLessThan(50); // no read of the chain waited for
+      expect(shown).toEqual(first);
+      expect(await statements.statement(id)).toMatchObject({ id, totals: { refused: "20000" } }); // the read it started
+    } finally {
+      later.mockRestore();
+    }
+  });
   it("reads a recorded run on Aevum the same way, and nothing for a number never used", async () => {
     expect(await statements.statement("3")).toMatchObject({ totals: { spent: "0", refused: "20000" }, rows: [{ reason: "NotInScope", resource: { path: "/api/leads", origin: "http://localhost:4021" } }], closed: { final: true } });
     expect(await statements.statement("99999999")).toBeUndefined();
