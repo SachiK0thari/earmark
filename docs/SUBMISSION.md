@@ -18,7 +18,7 @@ Answers for the DoraHacks BUIDL form, and the facts a judge checks first. Both l
 
 **Name:** Earmark
 
-**Tagline:** Task budgets for AI agents paying in tUSD8: every payment earmarked for a task, receipted on chain, and the change comes back.
+**Tagline:** Budgets for AI agents scoped to one task and its endpoints: the wrong purchase is refused even at an allowed merchant, and the change comes back.
 
 **Tracks:** Native AI Assistants. Add Decentralized Payments if the form allows a second.
 
@@ -29,7 +29,7 @@ Answers for the DoraHacks BUIDL form, and the facts a judge checks first. Both l
 **Description** (paste as Markdown):
 
 ```markdown
-## Earmark: task budgets for agentic payments on Aevum
+## Earmark: task budgets down to the endpoint
 
 An owner sets tUSD8 aside for one task. The agent pays per request over x402, only inside that task's limits. Every attempt, paid or refused, leaves a receipt on chain, and the unspent budget returns when the task closes.
 
