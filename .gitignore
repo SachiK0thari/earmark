@@ -35,3 +35,6 @@ docs/DEMO_SCRIPT.md
 
 # demo video captures (large, regenerable or kept outside git)
 tools/video/
+
+# last-mile checklist, kept local
+last_fixes.md

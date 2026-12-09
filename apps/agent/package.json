@@ -2,7 +2,7 @@
   "name": "@earmark/agent",
   "version": "0.1.0",
   "private": true,
-  "description": "Earmark's demo agent: scripted scenarios against the merchant, each checked against the chain.",
+  "description": "Earmark's demo agent: scripted scenarios against the merchant, each checked against the chain, and an LLM mode.",
   "license": "MIT",
   "type": "module",
   "exports": {

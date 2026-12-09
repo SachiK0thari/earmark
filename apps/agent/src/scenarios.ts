@@ -68,7 +68,7 @@ const FX = "/api/fx?pair=USDHKD";
 const LEADS = "/api/leads";
 const REPORT = "/api/report";
 
-interface Terms {
+export interface Terms {
   task?: string;
   budget: string;
   maxPerPayment: string;
@@ -76,7 +76,7 @@ interface Terms {
   paths: string[];
 }
 
-interface Run {
+export interface Run {
   tools: Tools;
   /** A key that ignores its own limits, as a compromised agent would. */
   compromised: Tools;
@@ -161,7 +161,14 @@ export function largestBudget(names: readonly ScenarioName[]): bigint {
 
 export async function runScenario(name: ScenarioName, ctx: ScenarioContext): Promise<Statement> {
   const scenario: Scenario = SCENARIOS[name];
-  const { terms } = scenario;
+  return withEnvelope(scenario.terms, ctx, scenario.run);
+}
+
+/**
+ * Checks the merchant and the agent, opens an envelope on `terms`, runs `body`, and always closes the envelope.
+ * Checks the receipts against what was spent, and returns the closing table.
+ */
+export async function withEnvelope(terms: Terms, ctx: ScenarioContext, body: (r: Run) => Promise<void>): Promise<Statement> {
   const ref = { client: ctx.client, address: ctx.earmark };
   const asOwner = { ...ref, account: ctx.owner };
   const say: Run["say"] = (actor, text, transaction, more) => ctx.onEvent({ actor, text, ...(transaction && { transaction }), ...more });
@@ -216,7 +223,7 @@ export async function runScenario(name: ScenarioName, ctx: ScenarioContext): Pro
     };
     const tools = createTools({ ...session, maxAmount: parseTusd8(terms.maxPerPayment), payees: [ctx.payee] });
     const compromised = createTools({ ...session, maxAmount: maxUint128 });
-    await scenario.run({ tools, compromised, envelopeId: id, ctx, say });
+    await body({ tools, compromised, envelopeId: id, ctx, say });
   } catch (error) {
     // The scenario's own failure is the one to report, whether or not the close works.
     await close("closed the task after a failure").catch(() => say("owner", `could not close envelope ${id}: close it by hand, or anyone can after one hour`));
@@ -246,7 +253,8 @@ async function checkMerchant(ctx: ScenarioContext, origin: string): Promise<void
   check(catalog.payTo !== undefined && isAddressEqual(catalog.payTo, ctx.payee), "the merchant is paid at the expected address");
 }
 
-async function buy(say: Run["say"], tools: Tools, target: string): Promise<Purchase> {
+/** Buys one resource and says what happened. */
+export async function buy(say: Run["say"], tools: Tools, target: string): Promise<Purchase> {
   const p = await tools.buy(target);
   const price = p.payment ? ` for ${formatTusd8(p.payment.intent.amount)} tUSD8` : "";
   say("agent", `buy ${decodeURIComponent(target)}${price}: ${p.summary}`, p.payment?.transaction, paymentOf(p));
